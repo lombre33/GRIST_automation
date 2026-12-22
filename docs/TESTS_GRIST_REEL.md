@@ -230,6 +230,38 @@ Prérequis : un Grist où le widget s'ouvre sur `Contacts` avec l'accès complet
 | NOMS-R4 | V0.15.6 | La table change de nom ou disparaît pendant que le widget est ouvert | Widget ouvert, graphe enregistré ; dans un autre onglet du même document, renommer la table du widget en `Automation_Store` (si elle s'appelait `Automation`) puis, dans le widget, modifier le graphe ; ensuite supprimer la table et modifier encore le graphe plusieurs fois | Après le renommage : l'écriture suivante réussit sous le nouveau nom, sans message ; après la suppression : le journal du widget dit une seule fois « Rechargez la page. », et plus rien n'est écrit ni recréé de lui-même ; recharger la page repose la question de création | ➖ |
 | NOMS-R5 | V0.15.6 | GFS rouvre la vue sur ses deux noms | Dans GFS (son manifeste d'Automation+ dit `arrivee` avec `aussi`, consigne 029) : ouvrir un document neuf (`Automation_Store`) puis un document d'avant (`Automation`) dont la vue porte un graphe et aucun réglage, **dans un onglet neuf** (GFS retient dans l'onglet où l'on en était, et ce souvenir passe avant la table : un rechargement qui suit un passage par l'explorateur y retourne) | Dans les deux cas GFS ouvre l'app tout seul sur la vue qui porte le graphe (la ligne `Workflow`), l'explorateur reste fermé, rien n'est écrit par l'arrivée ; une vue dont la table n'a pas de ligne `Workflow`, ou dont la ligne est celle d'une autre table, ouvre l'explorateur | ➖ |
 
+## Thème : « Système » suit le mode de Grist (consigne 030)
+
+Prérequis : un Grist où l'on peut régler l'apparence du profil (Paramètres du compte › Apparence : Clair ou Sombre, avec « Suivre le système » éteint) ; le système (ou le navigateur) garde son mode. Dans GFS, un document où l'app Automation+ est installée.
+
+| ID | Depuis | Scénario | Étapes | Attendu | Résultat |
+|---|---|---|---|---|---|
+| THEME-R1 | V0.15.7 | « Système » prend le mode de Grist, le navigateur étant dans l'autre | Apparence de Grist sur Sombre, « Suivre le système » éteint, le système en clair ; ouvrir le widget (Réglages › Thème : « Système ») ; puis Grist sur Clair, le système en sombre | Premier cas : l'app est sombre comme la page de Grist, listes et barres de défilement comprises ; second cas : claire ; dans les deux, Réglages dit « Système » et aucun texte n'est illisible | ➖ |
+| THEME-R2 | V0.15.7 | Un choix explicite passe devant Grist | Grist sur Sombre ; Réglages › Thème › Clair, puis recharger la page de Grist ; ensuite Réglages › Thème › Système | Clair est gardé au rechargement (l'app est claire dans une page sombre) ; « Système » la rend sombre | ➖ |
+| THEME-R3 | V0.15.7 | Grist change de mode pendant que le widget est ouvert | Widget ouvert en « Système » ; changer l'apparence du profil de Grist (Clair puis Sombre), sans recharger le widget | L'app suit chaque changement, sans rechargement ; un choix Clair ou Sombre dans les Réglages ne bouge pas | ➖ |
+| THEME-R4 | V0.15.7 | Dans GFS, les cinq ambiances, Grist et le système dans deux modes | Dans GFS, choisir tour à tour la charte d'origine, Pop, Papier, Brut et « Comme Grist » (Thème…) ; Grist Sombre avec le système en clair, puis l'inverse ; regarder le graphe, le journal et les Réglages de l'app | Dans chaque ambiance, l'app a le mode de la page de Grist, aucun texte n'est sous 4,5:1 (GFS le rejoue : `run-ambiance-apps`) | ➖ |
+
+## Marque blanche et nom de la suite (consigne 033)
+
+Prérequis : pouvoir changer l'adresse du widget personnalisé dans Grist (panneau de droite › adresse du widget) ou, dans GFS, ajouter `?marque=0` (ou `&marque=0`) à la fin de l'adresse du widget de GFS.
+
+| ID | Depuis | Scénario | Étapes | Attendu | Résultat |
+|---|---|---|---|---|---|
+| MARQUE-R1 | V0.15.7 | Seule, avec `?marque=0` | Ajouter `?marque=0` à l'adresse du widget, ouvrir Réglages › Crédits, en français puis en anglais | Le titre « Crédits » (« Credits ») reste ; ni « Auteur » ni « Site », aucun lien vers grist-factory.fr, rien à leur place ; « Licence » : « GNU GPL v3.0 » et « Version » restent ; le nom de Grist Factory n'est écrit nulle part dans le widget | ➖ |
+| MARQUE-R2 | V0.15.7 | Dans GFS, avec `marque=0` à la fin de l'adresse | Dans GFS ouvert avec `marque=0`, « Nouveau › Depuis un modèle » ; lire le journal de l'app (bouton à droite de « Activer ») ; Réglages › Crédits ; changer la langue et recommencer | Le journal dit « … ouvert depuis Explorateur+ : rien n'est enregistré avant la première modification. » (« … opened from Explorer+ … » en anglais) ; les Crédits sont ceux de MARQUE-R1 | ➖ |
+| MARQUE-R3 | V0.15.7 | Sans le paramètre, rien ne change | Les mêmes gestes, sans `marque=0` | Crédits : Auteur « Grist Factory », Site « grist-factory.fr », Licence, Version ; le journal dit « … ouvert depuis Grist Factory Suite … » ; mot pour mot comme avant la 0.15.7 | ➖ |
+
+## Toujours enregistré (consigne 031, règle 16)
+
+Prérequis : un document où la table `Automation_Store` existe déjà (le widget a été ouvert une fois et la création acceptée). SAVE-R4 demande de pouvoir poser une règle d'accès sur cette table (Règles d'accès › refuser la modification de `Automation_Store` à tout le monde).
+
+| ID | Depuis | Scénario | Étapes | Attendu | Résultat |
+|---|---|---|---|---|---|
+| SAVE-R1 | V0.15.7 | Le premier nœud est écrit tout de suite | Table `Automation_Store` vide de lignes `Workflow`, ouvrir le widget, ne rien toucher quelques secondes, puis poser un nœud (Déclencheur) et regarder la table au bout d'une seconde, sans bouton | Rien n'est écrit tant qu'on ne touche à rien ; une ligne `Workflow` (Config avec le nœud) apparaît moins d'une seconde après le nœud ; aucun bouton « Enregistrer » de Grist n'apparaît | ➖ |
+| SAVE-R2 | V0.15.7 | Une frappe continue | Dans une Action « Ajouter une ligne », taper sans s'arrêter pendant 5 secondes une longue valeur ; ouvrir la table `Automation_Store` dans une autre page de Grist | Le champ `Config` de la ligne `Workflow` a déjà une partie de la valeur avant la fin de la frappe (au plus 2,5 s de retard), puis la valeur entière une fraction de seconde après | ➖ |
+| SAVE-R3 | V0.15.7 | La page est quittée en pleine frappe | Taper une valeur dans une Action puis, aussitôt, changer de page dans Grist (ou recharger la page) ; revenir sur la page du widget | La valeur tapée est retrouvée, au pire amputée des derniers caractères (la page peut disparaître avant la réponse de Grist) ; noter ce qui manque, s'il manque quelque chose | ➖ |
+| SAVE-R4 | V0.15.7 | Une écriture refusée se dit et se réessaie | Widget ouvert ; poser la règle d'accès qui refuse la modification de `Automation_Store`, puis changer une valeur dans une Action ; attendre une dizaine de secondes ; retirer la règle | Un bandeau « Non enregistré : le document n'a pas reçu vos derniers changements… » apparaît au-dessus de l'éditeur, le journal dit l'erreur une seule fois ; la règle retirée, le bandeau s'en va tout seul (au plus 8 s après, ou au prochain geste) et la valeur est dans la table | ➖ |
+
 ## Interface
 
 | ID | Depuis | Scénario | Étapes | Attendu | Résultat |
