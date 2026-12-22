@@ -98,7 +98,9 @@ function setLocked(value) {
   locked = value;
   $('locked').hidden = !value;
   $('canvas').inert = value;
+  if (value) clearTimeout(saveTimer);   // plus rien ne s'écrit, pas même un nouvel essai
   syncButtons();
+  syncSaveNotice();
 }
 
 // Ce que le canevas montre et ce qui s'exécute : rien. Un graphe déjà lu ailleurs (les réglages de la vue) ne doit pas continuer de tourner à la place de l'illisible.
@@ -138,6 +140,14 @@ function logStoreError(err) {
 
 let saveTimer = null;
 let savePending = false;
+// Toujours enregistré (règle 16 du guide des apps, consigne 031) : chaque geste est écrit sans bouton, un instant après le dernier (SAVE_DELAY_MS) et au plus tard SAVE_MAX_WAIT_MS après le premier
+// geste pas encore écrit (une frappe continue s'écrit quand même), une écriture refusée se réessaie après SAVE_RETRY_MS (puis chaque geste de plus réessaie) et se dit tant qu'elle n'est pas écrite.
+// Mêmes durées que `Autosave` du kit (js/autosave.js, kit 0.42.0), dont l'app n'a pas besoin : elle garde son moteur.
+const SAVE_DELAY_MS = 300;
+const SAVE_MAX_WAIT_MS = 2500;
+const SAVE_RETRY_MS = [1000, 3000, 8000];
+let unsavedSince = 0;   // l'instant du premier geste pas encore écrit, 0 quand rien n'attend
+let saveFailures = 0;   // les écritures refusées à la suite, 0 dès qu'une réussit
 let startupDone = false;   // le contenu déjà enregistré a été examiné : avant, on ne sait pas encore s'il faut le laisser intact
 // Résolue (jamais rejetée) en même temps que startupDone : ce qui doit attendre la fin du démarrage, comme l'ouverture d'un modèle (js/model-opening.js).
 let finishStartup = () => { startupDone = true; };
@@ -152,9 +162,10 @@ let writing = Promise.resolve();
 // Une écriture du graphe. Réussie quand le document l'a reçue, ou, sans la table du widget, quand les réglages de la vue l'ont reçue.
 async function persist() {
   if (!startupDone) {
-    saveTimer = setTimeout(save, 300);
+    saveTimer = setTimeout(save, SAVE_DELAY_MS);
     return;
   }
+  unsavedSince = 0;   // ce qui attend part maintenant : un geste fait pendant l'écriture ouvre une nouvelle attente
   const generation = editGen;
   let stored = false;
   let failed = false;
@@ -166,7 +177,7 @@ async function persist() {
       }
     } catch (err) {
       failed = true;
-      lastSaveError = logStoreError(err);
+      lastSaveError = saveFailures === 0 ? logStoreError(err) : storeMessage(err);   // le journal dit le premier refus de la série, pas chaque nouvel essai
       if (err.code === 'unreadable-graph') setLocked(true);   // un autre onglet vient d'y mettre un contenu que cette version ne lit pas
     }
   }
@@ -184,8 +195,22 @@ async function persist() {
   if (kept) {
     savedGen = Math.max(savedGen, generation);
     lastSaveError = '';
+    saveFailures = 0;
+  } else if (!locked && !readOnly) {
+    // Refusée : réessayée un peu plus tard (et par chaque geste de plus), dite par le bandeau tant que ce qui a été fait n'est pas écrit.
+    saveFailures += 1;
+    if (SAVE_RETRY_MS[saveFailures - 1] !== undefined) {
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(save, SAVE_RETRY_MS[saveFailures - 1]);
+    }
   }
   savePending = false;
+  syncSaveNotice();
+}
+
+// Le bandeau « Non enregistré » : tant qu'une écriture refusée laisse des changements qui ne sont pas dans le document (jamais en lecture seule, ni quand le contenu est conservé tel quel : ces états disent leur raison).
+function syncSaveNotice() {
+  $('save-notice').hidden = !(saveFailures > 0 && editGen > savedGen && !locked && !readOnly);
 }
 
 // Une constante plutôt qu'une fonction déclarée : rien d'autre dans la page ne peut la remplacer avant que la minuterie ne l'appelle.
@@ -201,7 +226,16 @@ function scheduleSave() {
   clearTimeout(saveTimer);
   savePending = true;
   editGen += 1;
-  saveTimer = setTimeout(save, 300);
+  const now = Date.now();
+  if (!unsavedSince) unsavedSince = now;
+  saveTimer = setTimeout(save, Math.max(0, Math.min(SAVE_DELAY_MS, unsavedSince + SAVE_MAX_WAIT_MS - now)));
+}
+
+// La page est cachée (autre onglet) ou quittée (rechargée, reconstruite par Grist) : ce qui attend part tout de suite, sans attendre la réponse, la page pouvant disparaître avant (le kit : `guardPage`).
+function flushWhenLeaving() {
+  const leave = () => { if (editGen > savedGen && !locked && !readOnly) void flushSave(); };
+  window.addEventListener('pagehide', leave);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') leave(); });
 }
 
 // Enregistre tout de suite ce qui attend, sans la minuterie, et rend quand l'écriture est finie ; vrai quand tout est écrit (pour `fermer`, js/closing.js).
@@ -773,6 +807,7 @@ function start() {
   $('test-workflow').addEventListener('click', dryRun);
   $('toggle-logs').addEventListener('click', toggleLogs);
   $('logs-more').addEventListener('click', loadOlderLogs);
+  flushWhenLeaving();
   window.addEventListener('beforeunload', (event) => {
     if (graph.active && !readOnly) {
       event.preventDefault();

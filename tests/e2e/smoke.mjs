@@ -2384,6 +2384,88 @@ await scenario('E2E-121 hébergée par GFS sans `marque=0` : le journal d\'un mo
   assert.match(await app.locator('#log-list').innerText(), /Template “[^”]+” opened from Grist Factory Suite: nothing is saved until the first change\./);
 }, { host: { context: {} } });
 
+// ---------- Consigne 031 : toujours enregistré (règle 16) ----------
+
+const workflowWrites = (target) => target.evaluate(() => window.__stub.writes.filter((write) => write.values && write.values.Type === 'Workflow').map((write) => write.at));
+const actionValue = (target) => target.evaluate(() => {
+  const row = window.__stub.store.rows.find((r) => r.Type === 'Workflow');
+  return row ? JSON.parse(row.Config).nodes.find((node) => node.id === 'action-1').config.value : null;
+});
+
+await scenario('E2E-122 une frappe continue s\'écrit toutes les 2,5 s au plus (jamais une écriture après la dernière touche seulement), et le texte entier est dans le document une fois la frappe finie', async (page) => {
+  await page.waitForSelector('#action-1-value');
+  await page.click('#action-1-value');
+  await page.keyboard.press('End');
+  const first = Date.now();
+  for (let i = 0; i < 44; i += 1) {   // une touche toutes les ~100 ms, jamais une pause de 300 ms : l'ancienne attente n'écrivait qu'à la fin
+    await page.keyboard.type('x');
+    await page.waitForTimeout(90);
+  }
+  const lastKey = Date.now();
+  const during = (await workflowWrites(page)).filter((at) => at < lastKey - 150);
+  assert.ok(during.length >= 1, `une écriture a lieu pendant la frappe (${lastKey - first} ms de frappe continue)`);
+  assert.ok(during[0] - first <= 3100, `la première écriture vient au plus ~2,5 s après la première touche (${during[0] - first} ms)`);
+  for (let i = 1; i < during.length; i += 1) assert.ok(during[i] - during[i - 1] <= 3100, 'jamais plus de ~2,5 s entre deux écritures');
+  await page.waitForFunction(() => window.__stub.store.rows.some((r) => r.Type === 'Workflow' && JSON.parse(r.Config).nodes.find((node) => node.id === 'action-1').config.value === 'fait' + 'x'.repeat(44)), null, { timeout: 3000 });
+}, { init: { __preloadRows: storedInactive }, viewport: { width: 1100, height: 700 } });
+
+await scenario('E2E-123 la page est cachée ou quittée avec une frappe qui attend : elle part tout de suite, sans attendre les 300 ms', async (page) => {
+  await page.waitForSelector('#action-1-value');
+  for (const how of ['visibilitychange', 'pagehide']) {
+    const typed = `${how}-`;
+    await page.evaluate(([text, event]) => {
+      const field = document.getElementById('action-1-value');
+      field.value = text;
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      if (event === 'pagehide') {
+        window.dispatchEvent(new Event('pagehide'));
+      } else {   // l'onglet passe au second plan
+        Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }
+    }, [typed, how]);
+    await page.waitForTimeout(120);   // moins que l'attente d'un geste (300 ms) : seul le départ de la page a pu écrire
+    assert.equal(await actionValue(page), typed, `${how} : écrit tout de suite`);
+  }
+}, { init: { __preloadRows: storedInactive } });
+
+await scenario('E2E-124 une écriture refusée se dit (« Non enregistré ») et se réessaie toute seule, sans remplir le journal ; dès qu\'elle passe, le bandeau s\'en va et ce qui a été fait est dans le document', async (page) => {
+  await page.waitForSelector('#action-1-value');
+  assert.equal(await page.locator('#save-notice').isHidden(), true);
+  await page.evaluate(() => { window.__stub.failWith = 'Droits insuffisants'; });
+  await page.fill('#action-1-value', 'vu');
+  await page.waitForSelector('#save-notice:not([hidden])', { timeout: 3000 });
+  assert.match(await page.locator('#save-notice').innerText(), /^Non enregistré : le document n'a pas reçu vos derniers changements/);
+  assert.equal(await page.locator('#save-notice').getAttribute('role'), 'status');
+  assert.equal(await actionValue(page), 'fait', 'le document garde l\'ancien graphe');
+  await page.waitForFunction(() => window.__stub.calls.failedWrite >= 3, null, { timeout: 6000 });   // l'essai du geste, puis les nouveaux essais d'eux-mêmes (1 s, 3 s)
+  await page.evaluate(() => { window.__stub.failWith = ''; });
+  await page.waitForSelector('#save-notice', { state: 'hidden', timeout: 12000 });
+  assert.equal(await actionValue(page), 'vu', 'écrit au premier essai qui passe, sans geste de la personne');
+  const journal = await showLog(page);
+  assert.equal((journal.match(/Droits insuffisants/g) || []).length, 1, 'le journal dit le premier refus, pas chaque nouvel essai');
+  await page.evaluate(() => { window.__stub.failWith = 'Droits insuffisants'; });
+  await page.fill('#action-1-value', 'vu bis');
+  await page.waitForSelector('#save-notice:not([hidden])', { timeout: 3000 });
+  assert.equal((await showLog(page).then((text) => text.match(/Droits insuffisants/g) || [])).length, 2, 'une nouvelle série de refus se dit de nouveau');
+  await page.evaluate(() => { window.__stub.failWith = ''; });
+  await page.fill('#action-1-value', 'vu ter');   // un geste de plus réessaie aussi, sans attendre le prochain essai
+  await page.waitForSelector('#save-notice', { state: 'hidden', timeout: 3000 });
+  assert.equal(await actionValue(page), 'vu ter');
+}, { init: { __preloadRows: storedInactive }, tolerated: [] });
+
+await scenario('E2E-125 un workflow neuf : rien n\'est écrit tant que la personne n\'a rien fait ; son premier nœud posé crée la ligne du document, sans bouton, et les réglages de la vue (donc le bouton « Enregistrer » de Grist) ne servent pas', async (page) => {
+  await page.waitForSelector('#add-node');
+  await page.waitForTimeout(900);
+  assert.deepEqual(await page.evaluate(() => [window.__stub.writes.length, window.__stub.store.rows.length]), [0, 0], 'personne n\'a rien fait : rien dans le document');
+  const before = Date.now();
+  await addTrigger(page, page);
+  await page.waitForFunction(() => window.__stub.store.rows.some((r) => r.Type === 'Workflow'), null, { timeout: 1500 });
+  assert.ok(Date.now() - before < 3000, 'la ligne naît tout de suite après le premier nœud');
+  assert.equal(hasTrigger(await workflowRow(page)), true, 'le premier nœud est dans la ligne');
+  assert.equal(await page.evaluate(() => window.__stub.options.workflow), undefined, 'rien dans les réglages de la vue : aucun bouton « Enregistrer » à presser');
+});
+
 await browser.close();
 server.close();
 process.exit(failures ? 1 : 0);

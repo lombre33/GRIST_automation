@@ -95,7 +95,7 @@ window.grist = {
     },
     applyUserActions: (actions) => {
       if (readOnly) return refuse(actions);
-      if (window.__stub.failWith) return Promise.reject(new Error(window.__stub.failWith));
+      if (window.__stub.failWith) { count('failedWrite'); return Promise.reject(new Error(window.__stub.failWith)); }   // `calls.failedWrite` : les écritures refusées, les nouveaux essais compris
       // Comme le moteur de Grist : une table ou une colonne qui n'existe pas fait échouer toute l'écriture, « [Sandbox] KeyError 'Nom' » (vu dans un vrai Grist le 2026-11-25).
       for (const [kind, name, , values] of actions) {
         if ((kind === 'AddRecord' || kind === 'UpdateRecord') && !docTables[name] && !FIXED[name]) return Promise.reject(new Error(`[Sandbox] KeyError '${name}'`));

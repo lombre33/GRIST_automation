@@ -13,6 +13,7 @@ const I18N_TEXTS = {
     'app.otherTab': 'Automation active : un autre onglet l\'exécute pour le moment, celui-ci prend le relais s\'il se ferme.',
     'app.openTab': 'Automation active : elle ne s\'exécute que tant que cette vue reste ouverte dans votre navigateur, y compris si la vue du widget est réduite.',
     'app.readOnly': 'Lecture seule : vous voyez ce workflow et pouvez le tester, sans le modifier ni l\'exécuter. Seule une personne qui peut modifier le document l\'active et l\'exécute.',
+    'app.notSaved': 'Non enregistré : le document n\'a pas reçu vos derniers changements, qui restent à l\'écran. L\'enregistrement se réessaie tout seul, puis à chaque changement.',
 
     // La barre d'outils : ajouter un nœud, tester, activer, montrer le journal.
     'add.node': 'Ajouter',
@@ -270,6 +271,7 @@ const I18N_TEXTS = {
     'app.otherTab': 'Automation is on: another tab is running it for now, this one takes over if it closes.',
     'app.openTab': 'Automation is on: it only runs while this view stays open in your browser, even when the widget is collapsed.',
     'app.readOnly': 'Read only: you can see this workflow and test it, but not change or run it. Only someone who can edit the document turns it on and runs it.',
+    'app.notSaved': 'Not saved: the document has not received your latest changes, which stay on screen. Saving is retried automatically, then at every change.',
 
     // La barre d'outils : ajouter un nœud, tester, activer, montrer le journal.
     'add.node': 'Add',
