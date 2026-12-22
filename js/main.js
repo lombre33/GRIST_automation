@@ -589,16 +589,22 @@ function openSettings() {
     ...definition(t('settings.diagnostic'), diagnostic),
   );
   const credits = document.createElement('dl');
-  const site = document.createElement('a');
-  site.href = 'https://grist-factory.fr';
-  site.target = '_blank';
-  site.rel = 'noopener noreferrer';
-  site.textContent = 'grist-factory.fr';
   const heading = document.createElement('h2');
   heading.textContent = t('credits.title');
+  // Marque blanche (`?marque=0`, consigne 033) : js/gfs.js appelle `Marque.start()` du kit, qui pose `data-marque="blanche"` sur <html> ; l'auteur et le site ne se disent plus, rien n'est mis à leur place,
+  // et la licence reste (comme la version et le titre de la section). Sans le paramètre, les Crédits sont ceux d'avant, mot pour mot.
+  if (document.documentElement.dataset.marque !== 'blanche') {
+    const site = document.createElement('a');
+    site.href = 'https://grist-factory.fr';
+    site.target = '_blank';
+    site.rel = 'noopener noreferrer';
+    site.textContent = 'grist-factory.fr';
+    credits.append(
+      ...definition(t('credits.author'), document.createTextNode('Grist Factory')),
+      ...definition(t('credits.site'), site),
+    );
+  }
   credits.append(
-    ...definition(t('credits.author'), document.createTextNode('Grist Factory')),
-    ...definition(t('credits.site'), site),
     ...definition(t('credits.license'), document.createTextNode('GNU GPL v3.0')),
     ...definition(t('credits.version'), document.createTextNode(t('credits.versionValue', { version: window.APP_VERSION }))),
   );

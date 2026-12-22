@@ -1,6 +1,8 @@
 // Textes de l'interface, en français et en anglais, que js/i18n.js sert. Fichier de données, sans code : chargé avant js/i18n.js par la page, et par require() dans les tests.
 // Les deux langues sont en miroir, clé pour clé et dans le même ordre (I18N-01, I18N-07) : toute chaîne ajoutée ou modifiée a ses deux langues dans le même lot.
 // Paramètres : `{nom}`, remplacé par la valeur donnée à I18n.t. Pluriels : `{n|singulier|pluriel}` (en français 0 et 1 sont au singulier, en anglais seul 1). Pas de pluriel entre parenthèses.
+// Le nom de la suite ne s'écrit jamais ici (consigne 033) : `{nom.gfs}` ou `{nom.suite}`, que le kit remplace (js/i18n.js, `useNames`) ; « Explorateur+ » quand l'adresse porte `?marque=0`. Écrire le nom derrière « de », « par »,
+// « chez », « dans » ou comme sujet, jamais derrière un article (« le {nom.gfs} »). Ni « GFS » ni « Grist Factory » en dur (I18N-09).
 // Les textes de la page (index.html) y sont aussi écrits en français, lisibles avant le démarrage des scripts : ce sont ceux d'ici (I18N-08).
 'use strict';
 
@@ -179,7 +181,7 @@ const I18N_TEXTS = {
     'log.cannotActivate': 'Activation impossible : {issue}',
     'log.noTables': 'Non enregistré : la table du widget n\'a pas été créée dans ce document.',
     'log.tablesCreated': 'Table du widget créée.',
-    'log.modelOpened': 'Modèle « {name} » ouvert depuis Grist Factory Suite : rien n\'est enregistré avant la première modification.',
+    'log.modelOpened': 'Modèle « {name} » ouvert depuis {nom.suite} : rien n\'est enregistré avant la première modification.',
     'log.storeError': 'Enregistrement dans le document impossible : {error}',
     'log.activated': 'Workflow activé.',
     'log.deactivated': 'Workflow désactivé.',
@@ -436,7 +438,7 @@ const I18N_TEXTS = {
     'log.cannotActivate': 'Cannot turn on: {issue}',
     'log.noTables': 'Not saved: the widget table was not created in this document.',
     'log.tablesCreated': 'Widget table created.',
-    'log.modelOpened': 'Template “{name}” opened from Grist Factory Suite: nothing is saved until the first change.',
+    'log.modelOpened': 'Template “{name}” opened from {nom.suite}: nothing is saved until the first change.',
     'log.storeError': 'Could not save to the document: {error}',
     'log.activated': 'Workflow turned on.',
     'log.deactivated': 'Workflow turned off.',

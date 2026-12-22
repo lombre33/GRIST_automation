@@ -25,16 +25,24 @@
     return isSingular ? singular : pluralForm;
   }
 
+  // Les noms de la suite (consigne 033) : une phrase n'écrit jamais « GFS » ni « Grist Factory Suite », elle écrit `{nom.gfs}` ou `{nom.suite}`, et le kit met le nom (`Noms.fill`, kit/js/noms.js : le seul endroit où le nom
+  // de la suite s'écrit, « Explorateur+ » avec `?marque=0`). js/gfs.js, le seul module qui importe le kit, donne ici cette fonction par `useNames` ; sans elle (le kit manque), le texte est rendu tel quel.
+  // Les noms se mettent sur le modèle d'abord, puis les variables : le texte d'une variable (un nom de colonne qui s'écrirait `{nom.gfs}`) n'est jamais relu. Le point évite toute rencontre avec une variable de l'app (`\w+` ne le prend pas).
+  const keepText = (text) => text;
+  let fillNames = keepText;
+  const useNames = (fill) => { fillNames = typeof fill === 'function' ? fill : keepText; };
+
   function translate(key, params, language) {
-    const text = DICT[language || lang][key];
+    const target = language || lang;
+    const text = DICT[target][key];
     if (text === undefined) return key;
     const values = params || {};
-    return text
-      .replace(/\{(\w+)\|([^|}]*)\|([^}]*)\}/g, (_, name, one, many) => plural(Number(values[name]), one, many, language || lang))
+    return fillNames(text, target)
+      .replace(/\{(\w+)\|([^|}]*)\|([^}]*)\}/g, (_, name, one, many) => plural(Number(values[name]), one, many, target))
       .replace(/\{(\w+)\}/g, (_, name) => (name in values ? String(values[name]) : '{' + name + '}'));
   }
 
-  const api = { DICT, LANGS, initialLang, plural, translate };
+  const api = { DICT, LANGS, initialLang, plural, translate, useNames };
 
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
@@ -62,6 +70,11 @@
     get lang() { return lang; },
     LANGS,
     apply,
+    // Les noms de la suite que le kit donne (js/gfs.js) : les textes déjà posés qui en portent un sont refaits.
+    useNames(fill) {
+      useNames(fill);
+      apply();
+    },
     // Le choix fait dans Réglages est le seul qui s'enregistre.
     set(next) {
       lang = next;

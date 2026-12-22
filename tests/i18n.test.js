@@ -3,6 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 const I = require('../js/i18n.js');
 
 const root = path.join(__dirname, '..');
@@ -79,5 +80,51 @@ test('I18N-04 langue au premier lancement', () => {
 test('I18N-05 vocabulaire français : pas de « template », de pluriel entre parenthèses ni de vide écrit « -- »', () => {
   for (const [key, text] of Object.entries(I.DICT.fr)) {
     assert.doesNotMatch(text, /template|\(s\)|\w\(e?s\)|^-- /i, key);
+  }
+});
+
+// Consigne 033 : le nom de la suite s'écrit à un seul endroit, dans le kit (`Noms`). Une phrase écrit `{nom.gfs}` ou `{nom.suite}` ; « GFS » (hors identifiants `GFS_…`) et « Grist Factory » en dur
+// dans un texte, et la marque blanche (`?marque=0`) en garderait le nom. Les tables de textes des deux langues sont lues valeur par valeur ; les commentaires du fichier ne comptent pas.
+test('I18N-09 aucun texte ne porte « GFS » (hors GFS_…) ni « Grist Factory » en dur : le nom de la suite s\'écrit {nom.gfs} ou {nom.suite}', () => {
+  const hardCoded = [];
+  for (const language of I.LANGS) {
+    for (const [key, text] of Object.entries(I.DICT[language])) {
+      if (/GFS(?!_)|Grist Factory|grist-factory/i.test(text)) hardCoded.push(`${language} ${key}`);
+    }
+  }
+  assert.deepStrictEqual(hardCoded, []);
+  // Les deux phrases que la consigne nomme écrivent bien le nom de la suite par sa variable, dans les deux langues.
+  for (const language of I.LANGS) assert.match(I.DICT[language]['log.modelOpened'], /\{nom\.suite\}/, language);
+  // Une variable que la phrase écrit existe dans le kit : `{nom.…}` ne porte que marque, suite, gfs ou site.
+  for (const language of I.LANGS) {
+    for (const [key, text] of Object.entries(I.DICT[language])) {
+      for (const [, name] of text.matchAll(/\{nom\.([^}]*)\}/g)) assert.match(name, /^(marque|suite|gfs|site)$/, `${language} ${key}`);
+    }
+  }
+});
+
+test('I18N-10 les noms de la suite se mettent avant les variables : « Grist Factory Suite » sans marque blanche, « Explorateur+ » (fr) et « Explorer+ » (en) avec `?marque=0`, jamais relus dans une variable', {
+  skip: !fs.existsSync(path.join(root, 'kit/js/noms.js')) && 'le kit n\'est pas récupéré (git submodule update --init)',
+}, async () => {
+  const { Noms } = await import(pathToFileURL(path.join(root, 'kit/js/noms.js')).href);
+  const withNames = (search) => (text, language) => Noms.fill(text, language, search);
+  try {
+    // Sans le moteur du kit, le texte est rendu tel quel : la variable reste écrite, rien n'est inventé.
+    assert.strictEqual(I.translate('log.modelOpened', { name: 'A' }, 'fr'), 'Modèle « A » ouvert depuis {nom.suite} : rien n\'est enregistré avant la première modification.');
+    // Sans le paramètre : mot pour mot comme avant la consigne.
+    I.useNames(withNames(''));
+    assert.strictEqual(I.translate('log.modelOpened', { name: 'A' }, 'fr'), 'Modèle « A » ouvert depuis Grist Factory Suite : rien n\'est enregistré avant la première modification.');
+    assert.strictEqual(I.translate('log.modelOpened', { name: 'A' }, 'en'), 'Template “A” opened from Grist Factory Suite: nothing is saved until the first change.');
+    // Avec `?marque=0` : l'hôte s'appelle par ce qu'il fait, dans la langue du texte ; la marque ne reparaît nulle part.
+    I.useNames(withNames('?marque=0'));
+    assert.strictEqual(I.translate('log.modelOpened', { name: 'A' }, 'fr'), 'Modèle « A » ouvert depuis Explorateur+ : rien n\'est enregistré avant la première modification.');
+    assert.strictEqual(I.translate('log.modelOpened', { name: 'A' }, 'en'), 'Template “A” opened from Explorer+: nothing is saved until the first change.');
+    for (const language of I.LANGS) {
+      for (const [key] of Object.entries(I.DICT[language])) assert.doesNotMatch(I.translate(key, { name: 'x', n: 2 }, language), /Grist Factory|GFS(?!_)/, `${language} ${key}`);
+    }
+    // Le nom d'un modèle, d'une colonne ou d'une table qui s'écrirait `{nom.suite}` n'est jamais relu : les noms se mettent sur le modèle de phrase, avant les variables.
+    assert.strictEqual(I.translate('log.modelOpened', { name: '{nom.suite}' }, 'fr'), 'Modèle « {nom.suite} » ouvert depuis Explorateur+ : rien n\'est enregistré avant la première modification.');
+  } finally {
+    I.useNames(null);
   }
 });

@@ -2239,6 +2239,76 @@ await scenario('E2E-111 les deux tables du widget ont des lignes : la nouvelle s
   assert.equal(await page.evaluate(() => window.__stub.docTables.Automation.rows.find((row) => row.Type === 'Workflow').Actif), false, 'l\'ancienne n\'est pas touchée');
 }, { init: bothTables([oldRow], [newRow]) });
 
+// ---------- Consigne 033 : marque blanche (`?marque=0`) et nom de la suite écrit à un seul endroit ----------
+
+const creditsOf = async (target) => {
+  await target.click('#open-settings');
+  const modal = target.locator('.modal');
+  return {
+    title: await modal.locator('h2:not(.modal-title)').innerText(),
+    terms: await modal.locator('dl').last().locator('dt').allInnerTexts(),
+    values: await modal.locator('dl').last().locator('dd').allInnerTexts(),
+    links: await modal.locator('a[href*="grist-factory"]').count(),
+    text: await modal.innerText(),
+  };
+};
+
+await scenario('E2E-118 sans `marque=0` : les Crédits sont ceux d\'avant, mot pour mot (auteur, site, licence, version), et la page ne porte aucune marque blanche', async (page) => {
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.marque), undefined);
+  const credits = await creditsOf(page);
+  assert.equal(credits.title, 'Crédits');
+  assert.deepEqual(credits.terms, ['Auteur', 'Site', 'Licence', 'Version']);
+  assert.deepEqual(credits.values.slice(0, 3), ['Grist Factory', 'grist-factory.fr', 'GNU GPL v3.0']);
+  assert.match(credits.values[3], /^pré-alpha \d+\.\d+\.\d+$/);
+  assert.equal(credits.links, 1);
+  assert.match(await page.title(), /^Grist Automation Builder$/);
+});
+
+await scenario('E2E-119 `?marque=0` : les Crédits perdent l\'auteur et le site, rien ne les remplace ; la licence, la version et le titre de la section restent ; aucun « Grist Factory » dans la page', async (page) => {
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.marque), 'blanche');
+  const credits = await creditsOf(page);
+  assert.equal(credits.title, 'Crédits', 'le titre de la section reste');
+  assert.deepEqual(credits.terms, ['Licence', 'Version']);
+  assert.equal(credits.values[0], 'GNU GPL v3.0', 'la licence reste');
+  assert.match(credits.values[1], /^pré-alpha \d+\.\d+\.\d+$/);
+  assert.equal(credits.links, 0, 'aucun lien vers le site');
+  assert.doesNotMatch(await page.evaluate(() => document.body.innerText + ' ' + document.title), /Grist Factory|grist-factory/);
+  await page.getByRole('button', { name: 'EN', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.modal', { state: 'detached' });
+  const english = await creditsOf(page);
+  assert.deepEqual([english.title, ...english.terms, ...english.values.slice(0, 1)], ['Credits', 'License', 'Version', 'GNU GPL v3.0'], 'en anglais aussi');
+}, { query: '?marque=0' });
+
+await scenario('E2E-120 hébergée par GFS avec `marque=0` à la fin de l\'adresse du cadre : mêmes Crédits sans marque, et le journal d\'un modèle ouvert dit « Explorateur+ » au lieu de « Grist Factory Suite »', async (page, app) => {
+  assert.equal(await app.evaluate(() => document.documentElement.dataset.marque), 'blanche');
+  const response = await askOpen(page, modelOpening('valeur-a-la-creation'));
+  assert.deepEqual([response.type, response.data], ['reponse', { ouvert: true }]);
+  const journal = await showLog(app);
+  assert.match(journal, /Modèle « Remplir une colonne à la création d'une ligne » ouvert depuis Explorateur\+ : rien n'est enregistré avant la première modification\./);
+  assert.doesNotMatch(journal, /Grist Factory|GFS/);
+  const credits = await creditsOf(app);
+  assert.deepEqual(credits.terms, ['Licence', 'Version']);
+  await app.getByRole('button', { name: 'EN', exact: true }).click();
+  await page.keyboard.press('Escape');
+  const second = await askOpen(page, modelOpening('seuil-a-verifier'));
+  assert.deepEqual([second.type, second.data], ['reponse', { ouvert: true }]);
+  assert.match(await app.locator('#log-list').innerText(), /Template “[^”]+” opened from Explorer\+: nothing is saved until the first change\./, 'en anglais : « Explorer+ »');
+}, { host: { context: {}, query: '&marque=0' } });
+
+await scenario('E2E-121 hébergée par GFS sans `marque=0` : le journal d\'un modèle ouvert dit « Grist Factory Suite » comme avant', async (page, app) => {
+  assert.equal(await app.evaluate(() => document.documentElement.dataset.marque), undefined);
+  const response = await askOpen(page, modelOpening('valeur-a-la-creation'));
+  assert.deepEqual([response.type, response.data], ['reponse', { ouvert: true }]);
+  assert.match(await showLog(app), /Modèle « Remplir une colonne à la création d'une ligne » ouvert depuis Grist Factory Suite : rien n'est enregistré avant la première modification\./);
+  await app.click('#open-settings');
+  await app.getByRole('button', { name: 'EN', exact: true }).click();
+  await page.keyboard.press('Escape');
+  const second = await askOpen(page, modelOpening('seuil-a-verifier'));
+  assert.deepEqual([second.type, second.data], ['reponse', { ouvert: true }]);
+  assert.match(await app.locator('#log-list').innerText(), /Template “[^”]+” opened from Grist Factory Suite: nothing is saved until the first change\./);
+}, { host: { context: {} } });
+
 await browser.close();
 server.close();
 process.exit(failures ? 1 : 0);

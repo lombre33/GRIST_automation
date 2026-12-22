@@ -1,5 +1,5 @@
 // Le lien avec GFS (consignes 003 et 006 ; guide des apps 1.2, points 1, 4 et 9, et règle 15). Le kit commun des apps Grist Factory, référencé en sous-module (kit/, commit 122a1ee, version 0.44.0),
-// porte tout le dialogue ; ce module n'en prend que six choses :
+// porte tout le dialogue ; ce module n'en prend que huit choses :
 //  - la barre de GFS, que l'app laisse libre (js/keep-clear.js) : { bord, epaisseur, zone } en pixels du cadre, ou null ;
 //  - l'ambiance que la personne a choisie dans GFS pour GFS et pour toutes ses apps, posée par le kit sur <html> (les jetons de la charte et de forme que lisent les feuilles de css/) ;
 //  - l'appel `fermer` (consigne 010) : GFS ne détruit le cadre de l'app qu'après son oui ; js/closing.js enregistre ce qui attend, laisse finir ce qui s'écrit, et ne pose sa question que si l'écriture échoue ;
@@ -9,14 +9,23 @@
 //  - le relais des appels bloqués (consigne 024, règle S8 du guide, contrats de GFS 5.4, point 14) : `violations-start.js`, importé en premier, écoute `securitypolicyviolation` et dit à GFS, sans réponse attendue, le nom d'hôte seul de chaque appel que la
 //    politique de la page bloque (jamais le chemin, les paramètres ni le fragment) ; il informe, il ne protège pas : la protection est la politique de index.html. Seule dans Grist, rien n'écoute. Limite mesurée (E2E-102, docs/TESTS_GRIST_REEL.md) : les scripts
 //    classiques de la page (celui de l'API de Grist, ceux de js/) s'évaluent avant ce module, qui n'est évalué qu'une fois la page lue ; un appel qu'ils feraient en se chargeant est bloqué mais n'est pas relayé.
+//  - la marque blanche (consigne 033, décision du porteur de GFS du 04/12 : « tout disparaît, sauf la licence, rien n'est mis à la place ») : `?marque=0` dans l'adresse de la page, seule, ou dans celle du cadre quand GFS héberge l'app (jamais un message de GFS) ;
+//    `Marque.start()` (kit/js/marque.js) pose `data-marque="blanche"` sur <html>, que js/main.js lit pour écrire les Crédits sans l'auteur ni le site (la licence et la version restent) ; l'app n'a ni logo, ni élément `data-sans-marque`, ni suffixe de titre : rien d'autre à retirer ;
+//  - le nom de la suite, écrit à un seul endroit (consigne 033, kit/js/noms.js) : les textes de js/i18n-texts.js écrivent `{nom.suite}`, et `Noms.fill` met « Grist Factory Suite », ou « Explorateur+ » avec `?marque=0` (js/i18n.js, `useNames`).
 // Seule, l'app n'a ni barre ni ambiance ni appel : le kit ne dit rien et ne pose rien. Module à part, chargé en plus des scripts de l'app : si le kit manque (une copie du dépôt sans ses sous-modules),
 // ce module échoue seul, l'attente de js/theme.js se lève d'elle-même et l'app s'ouvre avec ses couleurs.
 // Le mode (clair ou sombre) est celui de js/theme.js, qui pose data-theme sur <html> et garde son propre choix (ab_theme) : on donne donc son `isDark` à la pose de l'ambiance, au lieu du `Theme` du kit.
 import '../kit/js/violations-start.js';
 import { GfsLink } from '../kit/js/gfs-link.js';
 import { createAmbiance } from '../kit/js/ambiance-pose.js';
+import { Marque } from '../kit/js/marque.js';
+import { Noms } from '../kit/js/noms.js';
 
 const root = document.documentElement;
+
+// Une fois, au démarrage, avant d'afficher (consigne 033) : la marque blanche de l'adresse, puis les noms de la suite que les textes écrivent.
+Marque.start();
+if (window.I18n) window.I18n.useNames((text, language) => Noms.fill(text, language));
 
 const ambiance = createAmbiance({ link: GfsLink, isDark: () => root.dataset.theme === 'dark' }).start();
 if (window.KeepClear) {
