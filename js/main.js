@@ -208,9 +208,12 @@ async function persist() {
   syncSaveNotice();
 }
 
-// Le bandeau « Non enregistré » : tant qu'une écriture refusée laisse des changements qui ne sont pas dans le document (jamais en lecture seule, ni quand le contenu est conservé tel quel : ces états disent leur raison).
+// Le bandeau « Non enregistré » : tant qu'une écriture refusée laisse des changements qui ne sont pas dans le document (jamais en lecture seule, ni quand le contenu est conservé tel quel : ces états disent leur raison),
+// avec la raison du refus, celle que le journal dit (une table renommée, des colonnes absentes, ce que Grist répond).
 function syncSaveNotice() {
-  $('save-notice').hidden = !(saveFailures > 0 && editGen > savedGen && !locked && !readOnly);
+  const shown = saveFailures > 0 && editGen > savedGen && !locked && !readOnly;
+  $('save-notice').hidden = !shown;
+  $('save-reason').textContent = shown ? lastSaveError : '';
 }
 
 // Une constante plutôt qu'une fonction déclarée : rien d'autre dans la page ne peut la remplacer avant que la minuterie ne l'appelle.

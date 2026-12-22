@@ -2435,7 +2435,7 @@ await scenario('E2E-124 une écriture refusée se dit (« Non enregistré ») et
   await page.evaluate(() => { window.__stub.failWith = 'Droits insuffisants'; });
   await page.fill('#action-1-value', 'vu');
   await page.waitForSelector('#save-notice:not([hidden])', { timeout: 3000 });
-  assert.match(await page.locator('#save-notice').innerText(), /^Non enregistré : le document n'a pas reçu vos derniers changements/);
+  assert.match(await page.locator('#save-notice').innerText(), /^Non enregistré : le document n'a pas reçu vos derniers changements.*Droits insuffisants/s, 'le bandeau dit la raison du refus');
   assert.equal(await page.locator('#save-notice').getAttribute('role'), 'status');
   assert.equal(await actionValue(page), 'fait', 'le document garde l\'ancien graphe');
   await page.waitForFunction(() => window.__stub.calls.failedWrite >= 3, null, { timeout: 6000 });   // l'essai du geste, puis les nouveaux essais d'eux-mêmes (1 s, 3 s)
