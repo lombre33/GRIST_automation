@@ -658,7 +658,9 @@ await scenario('E2E-35 contenu du document illisible, graphe actif dans les rég
 
 /* ---------- App hébergée par GFS (consignes 003 et 006) ----------
    Un faux GFS (tests/e2e/gfs-host.html) ouvre l'app dans un cadre isolé comme chez GFS, lui rend le contexte et lui envoie des événements, comme le ferait GFS. */
-const KIT_VERSION = JSON.parse(fs.readFileSync(path.join(root, 'kit/package.json'), 'utf8')).version;   // celle que le relais dit à GFS
+// La version que le relais dit à GFS : la constante du kit (`KIT_VERSION`, js/violations-message.js), pas le `package.json` du kit. Au commit 122a1ee (0.44.0) la constante dit encore « 0.42.0 » : le kit ne l'a avancée qu'à la 0.45.0 ;
+// le test lit donc ce que le relais envoie vraiment.
+const KIT_VERSION = /KIT_VERSION = '([^']+)'/.exec(fs.readFileSync(path.join(root, 'kit/js/violations-message.js'), 'utf8'))[1];
 const POP = JSON.parse(fs.readFileSync(path.join(root, 'kit/test/ambiance-exemple.json'), 'utf8'));   // l'ambiance Pop, message d'exemple du kit
 const SMALL = { width: 700, height: 400 };
 // La barre telle que GFS la mesure à 700 × 400 (consigne 003) : 124 × 34 à 4 px du bord et centrée, la zone en ajoute 4 autour.
