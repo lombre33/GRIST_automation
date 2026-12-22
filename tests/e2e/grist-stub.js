@@ -9,7 +9,7 @@
 // window.__fetchDelay : délai (ms) de la lecture des tables du widget, pour modifier le graphe avant la fin du démarrage.
 // window.__optionsDelay : délai (ms) avant que les réglages de la vue arrivent (Grist les donne tout de suite, mais rien ne le garantit), pour qu'ils arrivent après la fin du démarrage.
 // Comme Grist : une écriture dans une colonne qui n'existe pas échoue en entier, et un identifiant déjà pris (sans tenir compte de la casse) devient `nom_2`.
-// Comme Grist encore : à `ready`, le thème de Grist (window.__gristAppearance, sombre par défaut) est posé dans <style id="grist-theme">, créée si la page n'a pas
+// Comme Grist encore : à `ready`, le thème de Grist (window.__gristAppearance, clair par défaut, comme Grist ; consigne 030 : l'app en mode « système » le suit) est posé dans <style id="grist-theme">, créée si la page n'a pas
 // d'élément de ce nom, et en style en ligne sur <html> ; en lecture seule (`readonly=true` dans l'adresse), toute écriture est refusée et notée dans `refused`.
 // `calls` compte les appels faits à l'API, par nom. window.__fixedTables : d'autres tables fixes à la place de Contacts et Archive (les captures de la prise en main
 // en anglais, tests/e2e/tutorial-shots.mjs : les mêmes tables, des colonnes en anglais) ; la table de la vue reste Contacts.
@@ -58,7 +58,7 @@ const refuse = (what) => { window.__stub.refused.push(what); return Promise.reje
 
 // Ce que fait attachCssThemeVars dans le script d'API de Grist (version de novembre 2026).
 function attachTheme() {
-  const appearance = window.__gristAppearance || 'dark';
+  const appearance = window.__gristAppearance || 'light';
   let style = document.head.querySelector('#grist-theme');
   if (!style) {
     style = document.createElement('style');

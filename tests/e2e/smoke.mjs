@@ -19,13 +19,14 @@ const key = (name) => (LEGACY_RUN && LEGACY_KEYS[name]) || name;
 // blocked : adresses (globs) dont la requête échoue ; tolerated : messages de la console attendus dans ce scénario.
 // query : ce que Grist ajoute à l'adresse du cadre (`?access=none`, `?access=full&readonly=true`…), lu par js/main.js.
 // E2E_ONLY=<expression régulière> ne joue que les scénarios dont le nom lui correspond (E2E_ONLY='E2E-3[6-9]|E2E-4').
+// colorScheme : 'light' ou 'dark', la préférence du système que le navigateur déclare (clair sans lui) ; le thème de Grist, lui, est celui de `init: { __gristAppearance }` (clair sans lui) : consigne 030, les deux peuvent différer.
 // tutorial : la prise en main s'ouvre d'elle-même, comme dans un navigateur qui ne l'a jamais vue ; sinon, elle est déjà vue et ne gêne pas le scénario.
 // intervals : les minuteries du battement du verrou (6 s) encore en route sont comptées dans `window.__heartbeats.live` (un ensemble d'identifiants), dans la page comme dans le cadre de l'app.
 // initScript : une fonction jouée dans chaque cadre avant les scripts de la page ; routes : [[glob, (route) => …]] pour répondre autrement à une demande (une page qu'on veut piéger, un script qui en fait un de plus).
 // E2E_TIMEOUT=<millisecondes> : le temps qu'un scénario a pour finir (90 s par défaut) ; au-delà il échoue avec un message, au lieu de laisser tout l'essai suspendu (une app muette, une attente sans fin).
-async function scenario(name, run, { grist = true, viewport = { width: 1100, height: 700 }, noTables = false, foreignLock = false, preloadLogs = 0, init = null, host = null, blocked = [], tolerated = [], query = '', tutorial = false, intervals = false, initScript = null, routes = [] } = {}) {
+async function scenario(name, run, { grist = true, colorScheme = null, viewport = { width: 1100, height: 700 }, noTables = false, foreignLock = false, preloadLogs = 0, init = null, host = null, blocked = [], tolerated = [], query = '', tutorial = false, intervals = false, initScript = null, routes = [] } = {}) {
   if (process.env.E2E_ONLY && !new RegExp(process.env.E2E_ONLY).test(name)) return;
-  const context = await browser.newContext({ viewport, locale: 'fr-FR' });
+  const context = await browser.newContext({ viewport, locale: 'fr-FR', ...(colorScheme ? { colorScheme } : {}) });
   if (!tutorial) await tutorialSeen(context);
   const page = await context.newPage();
   const problems = [];
@@ -903,16 +904,18 @@ const activeFlow = JSON.stringify({ version: 3, active: true, nodes: [
 const activeRows = [{ Type: 'Workflow', Table: 'Contacts', Active: true, Version: 3, Config: activeFlow }];
 const FR = { openTab: 'Automation active : elle ne s\'exécute que tant que cette vue reste ouverte dans votre navigateur, y compris si la vue du widget est réduite.', otherTab: 'Automation active : un autre onglet l\'exécute pour le moment, celui-ci prend le relais s\'il se ferme.' };
 
-await scenario('E2E-45 le thème que Grist pose ne déclenche aucune erreur de politique de sécurité, et les contrôles natifs gardent le thème de l\'app', async (page) => {
+await scenario('E2E-45 le thème que Grist pose ne déclenche aucune erreur de politique de sécurité, l\'app en « système » prend son mode, et les contrôles natifs gardent le thème de l\'app (jamais le style en ligne de Grist)', async (page) => {
   await page.waitForFunction(() => document.documentElement.dataset.gristAppearance === 'dark');
   assert.equal(await page.evaluate(() => document.getElementById('grist-theme').tagName), 'TEMPLATE', 'Grist écrit dans l\'élément inerte de la page');
   assert.equal(await page.evaluate(() => document.querySelectorAll('style').length), 0, 'aucune balise <style> créée');
   assert.equal(await page.evaluate(() => document.documentElement.style.getPropertyValue('color-scheme')), 'dark', 'Grist pose bien son mode en style en ligne');
-  assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme), 'light', 'l\'app, en clair, garde des contrôles clairs');
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark', 'le navigateur est en clair, Grist en sombre : « système » prend le mode de Grist');
+  assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme), 'dark', 'les contrôles natifs suivent le mode de l\'app');
   await page.click('#open-settings');
-  await page.getByRole('button', { name: 'Sombre' }).click();
-  assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme), 'dark');
-}, { init: { __gristAppearance: 'dark' } });
+  await page.getByRole('button', { name: 'Clair' }).click();
+  assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme), 'light', 'l\'app en clair garde des contrôles clairs, quoi que Grist écrive en style en ligne');
+  assert.equal(await page.evaluate(() => document.documentElement.style.getPropertyValue('color-scheme')), 'dark', 'le style en ligne de Grist est resté tel quel');
+}, { init: { __gristAppearance: 'dark' }, colorScheme: 'light' });
 
 await scenario('E2E-46 accès complet pas encore accordé dans Grist : le widget le dit à la place du canevas, ne lit ni n\'écrit rien, et ne pose aucune question', async (page) => {
   await page.waitForSelector('#access-needed:not([hidden])');
@@ -2238,6 +2241,78 @@ await scenario('E2E-111 les deux tables du widget ont des lignes : la nouvelle s
   await page.waitForFunction(() => window.__stub.docTables.Automation_Store.rows.find((row) => row.Type === 'Workflow').Active === true);
   assert.equal(await page.evaluate(() => window.__stub.docTables.Automation.rows.find((row) => row.Type === 'Workflow').Actif), false, 'l\'ancienne n\'est pas touchée');
 }, { init: bothTables([oldRow], [newRow]) });
+
+// ---------- Consigne 030 : « système » est le mode de Grist, puis celui du système ; le choix de la personne passe devant ----------
+
+const appTheme = (target) => target.evaluate(() => document.documentElement.dataset.theme);
+const pickTheme = async (target, name) => {
+  await target.click('#open-settings');
+  await target.getByRole('button', { name, exact: true }).click();
+  await target.keyboard.press('Escape');
+};
+
+await scenario('E2E-112 le navigateur est en clair, Grist en sombre : en « système », l\'app est sombre (le mode de Grist, jamais celui du navigateur seul)', async (page) => {
+  assert.equal(await appTheme(page), 'dark');
+  assert.equal(await page.evaluate(() => getComputedStyle(document.body).colorScheme), 'dark', 'les contrôles natifs suivent');
+  await page.click('#open-settings');
+  assert.equal(await page.getByRole('button', { name: 'Système' }).getAttribute('aria-pressed'), 'true', 'le panneau dit « Système », un seul mode');
+  assert.equal(await page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches), false, 'le navigateur est bien en clair');
+}, { init: { __gristAppearance: 'dark' }, colorScheme: 'light' });
+
+await scenario('E2E-113 le navigateur est en sombre, Grist en clair : en « système », l\'app est claire', async (page) => {
+  assert.equal(await appTheme(page), 'light');
+  assert.equal(await page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches), true, 'le navigateur est bien en sombre');
+  assert.equal(await page.evaluate(() => getComputedStyle(document.body).colorScheme), 'light');
+}, { init: { __gristAppearance: 'light' }, colorScheme: 'dark' });
+
+await scenario('E2E-114 le choix de la personne passe devant Grist, et « Système » le rend : clair puis sombre, gardés au rechargement', async (page) => {
+  assert.equal(await appTheme(page), 'dark', 'Grist en sombre, rien de choisi');
+  await pickTheme(page, 'Clair');
+  assert.equal(await appTheme(page), 'light', 'le choix clair passe devant Grist');
+  await page.evaluate(() => document.documentElement.setAttribute('data-grist-appearance', 'dark'));
+  assert.equal(await appTheme(page), 'light', 'Grist change encore : le choix reste');
+  await page.reload();
+  await page.waitForSelector('#add-node');
+  assert.equal(await appTheme(page), 'light', 'le choix est gardé');
+  await pickTheme(page, 'Système');
+  assert.equal(await appTheme(page), 'dark', 'revenu à « Système » : le mode de Grist');
+  await pickTheme(page, 'Sombre');
+  await page.evaluate(() => document.documentElement.setAttribute('data-grist-appearance', 'light'));
+  assert.equal(await appTheme(page), 'dark', 'le choix sombre passe devant un Grist clair');
+}, { init: { __gristAppearance: 'dark' }, colorScheme: 'light' });
+
+await scenario('E2E-115 Grist change de mode pendant que l\'app est ouverte : « système » le suit, dans les deux sens, sans recharger ; le système qui change ne compte pas tant que Grist dit son mode', async (page) => {
+  assert.equal(await appTheme(page), 'light');
+  await page.evaluate(() => document.documentElement.setAttribute('data-grist-appearance', 'dark'));
+  assert.equal(await appTheme(page), 'dark');
+  await page.evaluate(() => document.documentElement.setAttribute('data-grist-appearance', 'light'));
+  assert.equal(await appTheme(page), 'light');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.waitForFunction(() => matchMedia('(prefers-color-scheme: dark)').matches);
+  await page.waitForTimeout(100);   // le changement de la préférence est annoncé à la page après coup : s'il comptait, l'app serait déjà sombre
+  assert.equal(await appTheme(page), 'light', 'le système passe en sombre, Grist reste clair : l\'app aussi');
+  await page.evaluate(() => document.documentElement.removeAttribute('data-grist-appearance'));
+  assert.equal(await appTheme(page), 'dark', 'sans mode de Grist, le système reprend la main');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.waitForFunction(() => document.documentElement.dataset.theme === 'light', null, { timeout: 5000 });
+}, { init: { __gristAppearance: 'light' }, colorScheme: 'light' });
+
+await scenario('E2E-116 hors de Grist (aucun mode de Grist sur la page), « système » est le mode du navigateur, clair puis sombre', async (page) => {
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.gristAppearance), undefined, 'Grist n\'a rien posé');
+  assert.equal(await appTheme(page), 'dark');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.waitForFunction(() => document.documentElement.dataset.theme === 'light', null, { timeout: 5000 });
+}, { grist: false, colorScheme: 'dark' });
+
+await scenario('E2E-117 hébergée par GFS (Grist en sombre, navigateur en clair) : « système » prend le mode de Grist, l\'ambiance de GFS le suit (Pop sombre, puis Pop clair quand Grist change), sans message de GFS', async (page, app) => {
+  await app.waitForFunction(() => getComputedStyle(document.body).backgroundColor === 'rgb(22, 19, 42)');
+  assert.equal(await appTheme(app), 'dark', 'Pop sombre : le mode de Grist, le navigateur étant en clair');
+  assert.deepEqual(await unreadable(app), [], 'Pop sombre : chaque texte garde 4,5:1');
+  await app.evaluate(() => document.documentElement.setAttribute('data-grist-appearance', 'light'));
+  await app.waitForFunction(() => getComputedStyle(document.body).backgroundColor === 'rgb(234, 233, 255)');
+  assert.equal(await appTheme(app), 'light', 'Grist repasse en clair : Pop clair');
+  assert.deepEqual(await unreadable(app), [], 'Pop clair : chaque texte garde 4,5:1');
+}, { host: { context: { langue: 'fr', barre: null, ambiance: POP } }, init: { __gristAppearance: 'dark' }, colorScheme: 'light', viewport: SMALL });
 
 // ---------- Consigne 033 : marque blanche (`?marque=0`) et nom de la suite écrit à un seul endroit ----------
 
