@@ -234,7 +234,8 @@ function scheduleSave() {
   saveTimer = setTimeout(save, Math.max(0, Math.min(SAVE_DELAY_MS, unsavedSince + SAVE_MAX_WAIT_MS - now)));
 }
 
-// La page est cachée (autre onglet) ou quittée (rechargée, reconstruite par Grist) : ce qui attend part tout de suite, sans attendre la réponse, la page pouvant disparaître avant (le kit : `guardPage`).
+// La page est cachée (autre onglet) ou quittée (rechargée, reconstruite par Grist) : ce qui attend est lancé tout de suite, sans le délai de 300 ms. Une page cachée reste en vie, l'écriture aboutit ;
+// une page que Grist rebâtit n'achève rien (mesuré dans un vrai Grist, SAVE-R3 : même un seul message, sans relecture, n'arrive pas) : les frappes des 300 derniers ms avant la reconstruction sont perdues, d'où ce délai court.
 function flushWhenLeaving() {
   const leave = () => { if (editGen > savedGen && !locked && !readOnly) void flushSave(); };
   window.addEventListener('pagehide', leave);
