@@ -119,6 +119,10 @@ async function assertUntouched(target, message) {
   assert.equal(await target.evaluate(() => window.__stub.options.workflow), undefined, 'rien dans les réglages de la vue non plus');
 }
 
+// Un bouton grisé comme le kit le veut (consigne 035) : `aria-disabled="true"`, la classe `.gf-greyed`, la raison en infobulle ; jamais `disabled`, qui sortirait le bouton du clavier et du clic.
+// (Les champs, eux, gardent `disabled` : le kit ne grise que des boutons et des liens.)
+const isGreyed = (target, selector) => target.locator(selector).evaluate((element) => element.getAttribute('aria-disabled') === 'true' && element.classList.contains('gf-greyed') && !element.disabled && element.title.length > 0);
+
 // Déclencheur -> condition -> action, entièrement configurés (premier lien au clic puis clic, second au glisser).
 async function buildFlow(page) {
   await addNode(page, 'Déclencheur', 40, 120);
@@ -140,7 +144,7 @@ async function buildFlow(page) {
 }
 
 await scenario('E2E-01 scénario de base : trois nœuds reliés, activation, écriture dans Archive', async (page) => {
-  assert.equal(await page.locator('.canvas-hint').first().isVisible(), true, 'invite sur un fond vide');
+  assert.equal(await page.locator('.canvas-empty .gf-empty-title').first().isVisible(), true, 'invite sur un fond vide');
   await buildFlow(page);
   assert.equal(await page.locator('.wire-group').count(), 2);
   await page.click('#toggle-active');
@@ -560,7 +564,7 @@ const readableGraph = JSON.stringify({ version: 3, active: false, nodes: [{ id: 
 await scenario('E2E-27 workflow d\'une version plus récente dans les réglages de la vue : conservé tel quel, rien n\'est écrit', async (page) => {
   await page.waitForSelector('#locked:not([hidden])');
   assert.match(await page.locator('#locked h2').innerText(), /Workflow conservé tel quel/);
-  for (const id of ['add-node', 'test-workflow', 'toggle-active']) assert.equal(await page.locator('#' + id).isDisabled(), true, `${id} est grisé, pas masqué`);
+  for (const id of ['add-node', 'test-workflow', 'toggle-active']) assert.equal(await isGreyed(page, '#' + id), true, `${id} est grisé, pas masqué`);
   assert.equal(await page.locator('#canvas').evaluate((element) => element.inert), true, 'le canevas ne reçoit ni clic ni focus');
   await page.click('#toggle-logs');
   assert.match(await page.locator('#log-list').innerText(), /Configuration illisible : elle est conservée telle quelle/);
@@ -580,7 +584,7 @@ await scenario('E2E-28 workflow illisible dans la table du widget : conservé te
 await scenario('E2E-29 le graphe du document passe avant des réglages de vue illisibles', async (page) => {
   await page.waitForSelector('.node-trigger');
   assert.equal(await page.locator('#locked').isVisible(), false);
-  assert.equal(await page.locator('#toggle-active').isDisabled(), false);
+  assert.equal(await page.locator('#toggle-active').getAttribute('aria-disabled'), null);
   assert.equal(await page.locator('#canvas').evaluate((element) => element.inert), false);
 }, { init: { __preloadOptions: { workflow: newerGraph }, __preloadRows: [{ Type: 'Workflow', Table: 'Contacts', Config: readableGraph }] } });
 
@@ -608,7 +612,7 @@ await scenario('E2E-31 table du widget sans les colonnes attendues : non utilis�
   assert.deepEqual(await page.evaluate(() => window.__stub.store.rows), [], 'aucune écriture dans la table incomplète');
 }, { noTables: true, init: { __preloadTables: { Automation_Store: ['Type', 'Table', 'Date', 'Active', 'Version', 'Summary', 'Detail'] } } });
 
-await scenario('E2E-32 test à blanc : l\'action est signalée par l\'accent bleu de la charte, plus en vert', async (page) => {
+await scenario('E2E-32 test à blanc : l\'action est signalée par l\'accent bleu de la charte (bandeau doux, trait plein), plus en vert, et sans bleu plein : celui-là est à « Activer »', async (page) => {
   await buildFlow(page);
   await page.evaluate(() => {
     window.__stub.pushRecords([{ id: 1, Nom: 'A', Statut: 'Clos' }]);
@@ -620,7 +624,8 @@ await scenario('E2E-32 test à blanc : l\'action est signalée par l\'accent ble
     const state = getComputedStyle(document.querySelector('.trace-action .node-state'));
     return { background: state.backgroundColor, color: state.color, border: getComputedStyle(document.querySelector('.trace-action')).borderTopColor };
   });
-  assert.deepEqual(colors, { background: 'rgb(47, 111, 237)', color: 'rgb(255, 255, 255)', border: 'rgb(47, 111, 237)' });
+  // Consigne 035 : un seul bleu plein par écran, à l'action (« Activer ») ; le bandeau de l'action est donc le bleu doux de la charte, son encre et son trait en accent.
+  assert.deepEqual(colors, { background: 'rgb(232, 240, 254)', color: 'rgb(37, 88, 196)', border: 'rgb(47, 111, 237)' });
 });
 
 await scenario('E2E-33 les couches gardent leur ordre grâce aux jetons --z-*', async (page) => {
@@ -628,7 +633,7 @@ await scenario('E2E-33 les couches gardent leur ordre grâce aux jetons --z-*', 
   await page.click('#open-settings');
   await page.waitForSelector('.modal');
   const z = (selector) => page.evaluate((s) => getComputedStyle(document.querySelector(s)).zIndex, selector);
-  assert.deepEqual([await z('.locked'), await z('.logs'), await z('.modal')], ['20', '40', '2000'], 'voile < journal < fenêtre');
+  assert.deepEqual([await z('.stage-cover'), await z('.logs'), await z('.modal')], ['20', '40', '2000'], 'voile < journal < fenêtre');
 });
 
 await scenario('E2E-34 modification faite pendant le démarrage, avant la découverte d\'un contenu illisible : il n\'est pas écrasé', async (page) => {
@@ -696,7 +701,7 @@ const look = (app) => app.evaluate(() => {
     page: style('body').backgroundColor, wash: style('body').backgroundImage !== 'none',
     card: style('.node').backgroundColor, cardHead: style('.node-head').backgroundColor,
     nodeBorder: style('.node').borderTopColor, nodeRadius: style('.node').borderTopLeftRadius,
-    activate: style('#toggle-active').backgroundImage, activateText: style('#toggle-active').color,
+    activate: style('#toggle-active').backgroundColor, activateText: style('#toggle-active').color,
   };
 });
 
@@ -740,9 +745,8 @@ await scenario('E2E-36 hébergée par GFS sans ambiance ni barre : l\'app a dema
   await app.waitForSelector('.node');
   assert.deepEqual(await look(app), {
     page: 'rgb(244, 246, 250)', wash: false, card: 'rgb(255, 255, 255)', cardHead: 'rgb(232, 240, 254)', nodeBorder: 'rgb(195, 202, 214)', nodeRadius: '8px',
-    activate: 'none', activateText: 'rgb(255, 255, 255)',
+    activate: 'rgb(47, 111, 237)', activateText: 'rgb(255, 255, 255)',   // le bouton plein du kit (`.gf-btn-primary`) : --accent-solid, le bleu de la charte
   });
-  assert.equal(await app.evaluate(() => getComputedStyle(document.querySelector('#toggle-active')).backgroundColor), 'rgb(47, 111, 237)', 'le bouton principal garde l\'accent bleu de la charte');
   await shot(page, 'seule-700x400');
 }, { host: { context: { langue: 'fr', barre: null, ambiance: null } }, viewport: SMALL });
 
@@ -751,7 +755,7 @@ await scenario('E2E-37 ambiance Pop de GFS (message d\'exemple du kit) : les feu
   await app.waitForSelector('.node');
   assert.deepEqual(await look(app), {
     page: 'rgb(234, 233, 255)', wash: true, card: 'rgb(255, 255, 255)', cardHead: 'rgb(238, 237, 255)', nodeBorder: 'rgb(197, 195, 237)', nodeRadius: '14px',
-    activate: 'linear-gradient(135deg, rgb(109, 79, 214), rgb(185, 38, 125))', activateText: 'rgb(255, 255, 255)',
+    activate: 'rgb(109, 79, 214)', activateText: 'rgb(255, 255, 255)',   // le bouton plein du kit prend --accent-solid (le violet de Pop) ; son dégradé --fill, le kit ne le lit pas (demandé à GFS)
   }, 'Pop clair');
   await shot(page, 'pop-clair');
   assert.deepEqual(await unreadable(app), [], 'Pop clair : chaque texte garde 4,5:1');
@@ -769,7 +773,7 @@ await scenario('E2E-37 ambiance Pop de GFS (message d\'exemple du kit) : les feu
   await send(page, 'ambiance', { ambiance: null });
   await app.waitForFunction(() => getComputedStyle(document.body).backgroundColor === 'rgb(23, 27, 35)');
   assert.deepEqual(await look(app), {
-    page: 'rgb(23, 27, 35)', wash: false, card: 'rgb(30, 36, 48)', cardHead: 'rgb(36, 50, 75)', nodeBorder: 'rgb(70, 81, 102)', nodeRadius: '8px', activate: 'none', activateText: 'rgb(255, 255, 255)',
+    page: 'rgb(23, 27, 35)', wash: false, card: 'rgb(30, 36, 48)', cardHead: 'rgb(36, 50, 75)', nodeBorder: 'rgb(70, 81, 102)', nodeRadius: '8px', activate: 'rgb(47, 111, 237)', activateText: 'rgb(255, 255, 255)',
   }, 'ambiance retirée : les couleurs sombres de l\'app');
   await app.evaluate(() => Theme.set('light'));
   await app.waitForFunction(() => getComputedStyle(document.body).backgroundColor === 'rgb(244, 246, 250)');
@@ -921,7 +925,7 @@ await scenario('E2E-46 accès complet pas encore accordé dans Grist : le widget
   await page.waitForSelector('#access-needed:not([hidden])');
   assert.equal(await page.locator('#access-needed h2').innerText(), 'Le widget a besoin de l\'accès complet au document');
   assert.match(await page.locator('#access-needed').innerText(), /Accepter/);
-  for (const id of ['add-node', 'test-workflow', 'toggle-active']) assert.equal(await page.locator('#' + id).isDisabled(), true, id);
+  for (const id of ['add-node', 'test-workflow', 'toggle-active']) assert.equal(await isGreyed(page, '#' + id), true, id);
   assert.equal(await page.evaluate(() => document.getElementById('canvas').inert), true);
   await page.waitForTimeout(500);
   assert.deepEqual(await page.evaluate(() => window.__stub.calls), { ready: 1 }, 'grist.ready seul : Grist montre alors sa demande d\'accès');
@@ -932,10 +936,11 @@ await scenario('E2E-47 lecture seule : le workflow se voit, se déplace et se te
   await page.waitForSelector('.node-action');
   assert.equal(await page.locator('#read-only-notice').isVisible(), true);
   assert.equal(await page.locator('#open-tab-warning').isVisible(), false, 'cet onglet n\'exécute pas : pas de bandeau d\'exécution');
-  assert.equal(await page.locator('#add-node').isDisabled(), true);
-  assert.equal(await page.locator('#toggle-active').isDisabled(), true);
-  assert.equal(await page.locator('#test-workflow').isDisabled(), false, 'Tester reste');
-  assert.equal(await page.locator('.node input:not([disabled]), .node select:not([disabled]), .node button:not([disabled])').count(), 0, 'les champs, broches et boutons des nœuds sont grisés');
+  assert.equal(await isGreyed(page, '#add-node'), true);
+  assert.equal(await isGreyed(page, '#toggle-active'), true);
+  assert.equal(await page.locator('#test-workflow').getAttribute('aria-disabled'), null, 'Tester reste');
+  assert.equal(await page.locator('.node input:not([disabled]), .node select:not([disabled]), .node button:not([disabled]):not([aria-disabled="true"])').count(), 0, 'les champs, broches et boutons des nœuds sont grisés');
+  assert.equal(await page.locator('.node button.gf-btn:not([aria-disabled="true"])').count(), 0, 'les boutons des nœuds sont grisés comme le kit le veut (aria-disabled), pas désactivés');
   await page.mouse.click(700, 500, { button: 'right' });
   assert.equal(await page.locator('.add-menu').count(), 0, 'pas de menu d\'ajout');
   const before = await page.locator('.node-action').boundingBox();
@@ -1005,7 +1010,7 @@ function tutorialState(target) {
       title: box.querySelector('.modal-title').textContent,
       index: dots.findIndex((dot) => dot.getAttribute('aria-selected') === 'true'),
       name: box.querySelector('.tuto-name').textContent,
-      footer: [...box.querySelectorAll('.modal-footer > button')].filter((b) => !b.hidden).map((b) => b.textContent + (b.classList.contains('primary') ? '*' : '')),
+      footer: [...box.querySelectorAll('.modal-footer > button')].filter((b) => !b.hidden).map((b) => b.textContent + (b.classList.contains('gf-btn-primary') ? '*' : '')),
       focus: focus.getAttribute('role') === 'tab' ? 'tab-' + dots.indexOf(focus) : focus.textContent,
       tabStops: dots.filter((dot) => dot.tabIndex === 0).length,
       fits: rect.top >= 0 && rect.left >= 0 && rect.bottom <= innerHeight && rect.right <= innerWidth && body.scrollHeight <= body.clientHeight,
@@ -1057,7 +1062,7 @@ await scenario('E2E-51 prise en main : s\'ouvre d\'elle-même une fois, après l
     assert.equal(state.image.width, 1200, `écran ${i + 1} : la capture est venue`);
     assert.match(state.image.src, /^img\/tuto\/[a-z]+-fr\.webp\?v=\d+\.\d+\.\d+$/);
     assert.equal(state.tabStops, 1, 'un seul arrêt de Tab pour les points');
-    assert.deepEqual(state.footer, i === 0 ? ['Fermer', 'Suivant*'] : i < 5 ? ['Fermer', 'Précédent', 'Suivant*'] : ['Précédent', 'Fermer*']);
+    assert.deepEqual(state.footer, i === 0 ? ['Fermer', 'Suivant*'] : i < 5 ? ['Fermer', 'Précédent', 'Suivant*'] : ['Précédent', 'Fermer']);   // dernier écran : « Fermer » reste neutre (règle 18), il n'y a plus d'action à faire
     assert.equal(state.focus, i < 5 ? 'Suivant' : 'Fermer', 'le focus reste sur le bouton pressé, ou passe au principal quand il disparaît');
     names.push(state.name);
     heights.add(state.height);
@@ -1076,7 +1081,7 @@ await scenario('E2E-51 prise en main : s\'ouvre d\'elle-même une fois, après l
   await page.keyboard.press('ArrowRight');
   assert.deepEqual(await tutorialState(page).then((s) => [s.index, s.focus]), [1, 'tab-1']);
   await page.keyboard.press('End');
-  assert.deepEqual(await tutorialState(page).then((s) => [s.index, s.focus, s.footer]), [5, 'tab-5', ['Précédent', 'Fermer*']]);
+  assert.deepEqual(await tutorialState(page).then((s) => [s.index, s.focus, s.footer]), [5, 'tab-5', ['Précédent', 'Fermer']]);
   await page.keyboard.press('ArrowLeft');
   assert.deepEqual(await tutorialState(page).then((s) => [s.index, s.focus]), [4, 'tab-4']);
   await page.getByRole('tab', { name: 'Écran 3 sur 6 : Relier les nœuds' }).click();
@@ -1341,7 +1346,7 @@ await scenario('E2E-63 GFS demande de fermer et rien n\'attend : oui tout de sui
 }, { host: { context: {} } });
 
 await scenario('E2E-64 en lecture seule, GFS demande de fermer : oui tout de suite, rien n\'est écrit', async (page, app) => {
-  assert.equal(await app.locator('#add-node').isDisabled(), true, 'lecture seule');
+  assert.equal(await isGreyed(app, '#add-node'), true, 'lecture seule');
   const reply = await askClose(page);
   assert.deepEqual([reply.type, reply.data], ['reponse', { ferme: true }]);
   assert.deepEqual(await app.evaluate(() => [window.__stub.writes.length, window.__stub.refused.length]), [0, 0], 'ni écriture ni refus, pas même le verrou');
@@ -1446,7 +1451,7 @@ await scenario('E2E-69 une colonne indispensable de la table disparaît pendant 
 async function openDiagnostic(target) {
   await target.click('#open-settings');
   await target.click('#open-diagnostic');
-  await target.waitForSelector('#diagnostic-copy:not([disabled])');
+  await target.waitForSelector('#diagnostic-copy:not([aria-disabled="true"])');
 }
 // Le diagnostic affiché : le texte tel qu'il se copie, et son JSON (sans la clôture du bloc de code).
 async function diagnosticShown(target) {
@@ -1616,7 +1621,7 @@ await scenario('E2E-77 Diagnostic dans un petit cadre et en anglais : la fenêtr
   await page.click('#open-settings');
   assert.equal(await page.locator('#open-diagnostic').innerText(), 'Copy the diagnostic…');
   await page.click('#open-diagnostic');
-  await page.waitForSelector('#diagnostic-copy:not([disabled])');
+  await page.waitForSelector('#diagnostic-copy:not([aria-disabled="true"])');
   assert.equal(await page.locator('.modal-title').last().innerText(), 'Diagnostic');
   assert.deepEqual(await page.locator('.diag-text').evaluate((area) => [area.getAttribute('aria-label'), area.wrap]), ['Diagnostic text', 'off']);
   await page.getByRole('button', { name: 'Full', exact: true }).click();
@@ -1734,7 +1739,7 @@ await scenario('E2E-81 « tu restes » alors qu\'un autre onglet a pris le verro
 }, { host: { context: {} }, intervals: true, init: { __preloadRows: startedRows } });
 
 await scenario('E2E-82 en lecture seule, GFS dit « tu restes » : rien à reprendre, { repris: false }, ni écriture, ni refus, ni battement', async (page, app) => {
-  assert.equal(await app.locator('#add-node').isDisabled(), true, 'lecture seule');
+  assert.equal(await isGreyed(app, '#add-node'), true, 'lecture seule');
   assert.equal((await askClose(page)).data.ferme, true);
   const reply = await askStay(page);
   assert.deepEqual([reply.type, reply.data], ['reponse', { repris: false }]);
@@ -2336,6 +2341,8 @@ await scenario('E2E-118 sans `marque=0` : les Crédits sont ceux d\'avant, mot p
   assert.deepEqual(credits.values.slice(0, 3), ['Grist Factory', 'grist-factory.fr', 'GNU GPL v3.0']);
   assert.match(credits.values[3], /^pré-alpha \d+\.\d+\.\d+$/);
   assert.equal(credits.links, 1);
+  // Consigne 037 : le seul lien que l'app écrit s'ouvre dans un autre onglet sans rien lui dire (noopener), vers l'adresse que l'app écrit elle-même.
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.modal-box a')].map((a) => [a.getAttribute('href'), a.target, a.rel, a.textContent])), [['https://grist-factory.fr', '_blank', 'noopener noreferrer', 'grist-factory.fr']], 'le lien « Site » des Crédits');
   assert.match(await page.title(), /^Grist Automation Builder$/);
 });
 
@@ -2465,6 +2472,279 @@ await scenario('E2E-125 un workflow neuf : rien n\'est écrit tant que la person
   assert.equal(hasTrigger(await workflowRow(page)), true, 'le premier nœud est dans la ligne');
   assert.equal(await page.evaluate(() => window.__stub.options.workflow), undefined, 'rien dans les réglages de la vue : aucun bouton « Enregistrer » à presser');
 });
+
+/* ---------- Consigne 035 : les composants communs du kit (règle 18), mesurés comme GFS les rejoue : 700 × 400, souris réelle, clair et sombre, français et anglais ---------- */
+
+// Un workflow de trois nœuds (232 px chacun) qui tient dans 700 px : les champs, les broches et les boutons de chaque sorte de nœud y sont.
+const smallFlow = JSON.stringify({ version: 3, active: false, nodes: [
+  { id: 'trigger-1', type: 'trigger', x: 4, y: 48, config: { action: 'update', column: 'Statut', targetColumn: '', targetValue: '' } },
+  { id: 'condition-1', type: 'condition', x: 240, y: 48, config: { join: 'and', checks: [{ column: 'Statut', operator: 'eq', value: 'Clos' }] } },
+  { id: 'action-1', type: 'action', x: 476, y: 48, config: { type: 'AddRecord', table: 'Archive', matchColumn: '', matchValue: '', column: 'Motif', value: 'vu' } },
+], edges: [{ from: 'trigger-1', to: 'condition-1' }, { from: 'condition-1', to: 'action-1' }] });
+const smallRows = [{ Type: 'Workflow', Table: 'Contacts', Active: false, Version: 3, Config: smallFlow }];
+// Les quatre façons dont GFS rejoue : langue de l'app, mode de Grist (et du navigateur).
+const COMBOS = [['fr', 'light', 'français, clair'], ['en', 'dark', 'anglais, sombre'], ['fr', 'dark', 'français, sombre'], ['en', 'light', 'anglais, clair']];
+const small = (scheme, extra = {}) => ({ viewport: SMALL, colorScheme: scheme, ...extra, init: { ...(scheme === 'dark' ? { __gristAppearance: 'dark' } : {}), ...(extra.init || {}) } });
+// Le vrai clic de souris, au centre de l'élément : Playwright refuse de cliquer ce qui est `aria-disabled`, et un bouton grisé se clique justement (le kit redit alors pourquoi).
+const mouseClick = async (page, selector) => { const box = await page.locator(selector).boundingBox(); await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); };
+const speak = async (page, language) => { await page.evaluate((code) => I18n.set(code), language); await settled(page); };
+
+// Ce que la consigne mesure d'un écran, ou d'une fenêtre (`scope`) : le bleu plein (le fond --accent-solid de tout élément visible de plus de 8 px), les boutons qui n'ont pas la classe du kit,
+// et chaque élément grisé (bordure en tirets, opacité pleine, contraste du texte avec le fond réel, la raison en infobulle, `aria-disabled` sans `disabled` pour un bouton).
+const audit = (app, scope = 'body') => app.evaluate((selector) => {
+  const parse = (value) => { const m = value.match(/rgba?\(([^)]+)\)/); if (!m) return null; const [r, g, b, a = 1] = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return { r, g, b, a }; };
+  const over = (top, bottom) => ({ r: top.r * top.a + bottom.r * (1 - top.a), g: top.g * top.a + bottom.g * (1 - top.a), b: top.b * top.a + bottom.b * (1 - top.a), a: 1 });
+  const luminance = ({ r, g, b }) => { const f = (v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+  const ratio = (a, b) => { const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (high + 0.05) / (low + 0.05); };
+  const visible = (element) => { const box = element.getBoundingClientRect(); return box.width > 0 && box.height > 0 && getComputedStyle(element).visibility !== 'hidden'; };
+  const name = (element) => element.tagName.toLowerCase() + (element.id ? '#' + element.id : '') + [...element.classList].map((c) => '.' + c).join('');
+  const probe = document.createElement('i');
+  probe.style.color = 'var(--accent-solid)';
+  document.body.append(probe);
+  const solid = getComputedStyle(probe).color;
+  probe.remove();
+  const behind = (element) => {
+    let back = { r: 255, g: 255, b: 255, a: 1 };
+    const chain = [];
+    for (let n = element; n; n = n.parentElement) chain.unshift(n);
+    for (const n of chain) { const color = parse(getComputedStyle(n).backgroundColor); if (color && color.a > 0) back = over(color, back); }
+    return back;
+  };
+  const root = selector === 'window' ? [...document.querySelectorAll('.modal-box')].pop() : document.querySelector(selector);   // 'window' : la fenêtre du dessus
+  const all = [root, ...root.querySelectorAll('*')].filter(visible);
+  const big = (element) => { const box = element.getBoundingClientRect(); return box.width > 8 && box.height > 8; };
+  return {
+    solid: all.filter((e) => big(e) && getComputedStyle(e).backgroundColor === solid).map(name),
+    primary: all.filter((e) => e.classList.contains('gf-btn-primary')).map(name),
+    own: [...new Set(all.filter((e) => e.tagName === 'BUTTON' && !e.classList.contains('gf-btn')).map((e) => 'button.' + e.classList[0]))].sort(),   // par sorte : la première classe
+    greyed: all.filter((e) => e.classList.contains('gf-greyed')).map((e) => {
+      const style = getComputedStyle(e);
+      const back = behind(e);
+      return {
+        who: name(e), dashed: style.borderTopStyle === 'dashed', opacity: style.opacity, ratio: Math.round(ratio(over(parse(style.color), back), back) * 100) / 100,
+        aria: e.getAttribute('aria-disabled'), native: e.disabled === true, hint: e.title,
+      };
+    }),
+  };
+}, scope);
+
+// Tout élément grisé se rend d'une seule façon (kit/css/composants.css : tirets, texte discret, rien de transparent), se lit à 4,5:1, dit pourquoi ; un bouton reste au clavier (`aria-disabled`, jamais `disabled`).
+// Un champ garde `disabled` (le kit ne grise que des boutons et des liens) mais prend le même rendu.
+const assertGreyed = (greyed, message) => {
+  assert.ok(greyed.length > 0, `${message} : quelque chose est grisé`);
+  for (const g of greyed) {
+    assert.deepEqual([g.dashed, g.opacity], [true, '1'], `${message} : ${g.who} en tirets, sans transparence`);
+    assert.ok(g.ratio >= 4.5, `${message} : ${g.who} se lit à 4,5:1 (${g.ratio})`);
+    assert.ok(g.hint.length > 0, `${message} : ${g.who} dit pourquoi`);
+    const field = /^(input|select)\b/.test(g.who) || g.who.includes('.ss-button');
+    assert.deepEqual([g.aria, g.native], field ? [null, true] : ['true', false], `${message} : ${g.who} ${field ? 'garde disabled (un champ)' : 'est aria-disabled, jamais disabled (un bouton)'}`);
+  }
+};
+
+for (const [language, scheme, words] of COMBOS) {
+  await scenario(`E2E-126 écran principal à 700 × 400 (${words}) : un seul bleu plein, « Activer » ; les boutons du kit à leur taille ; rien d'un composant du kit refait par l'app`, async (page, app) => {
+    await speak(page, language);
+    await app.waitForSelector('.node-action');
+    await page.click('#toggle-logs');
+    await app.waitForSelector('#logs:not([hidden])');
+    const seen = await audit(page);
+    assert.deepEqual(seen.solid, ['button#toggle-active.gf-btn.gf-btn-primary'], 'un seul bleu plein par écran, à l\'action : ni bandeau d\'action, ni autre bouton');
+    assert.deepEqual(seen.primary, ['button#toggle-active.gf-btn.gf-btn-primary']);
+    assert.deepEqual(seen.own, ['button.pin', 'button.ss-button'], 'les seuls boutons sans la classe du kit : les broches du graphe et le déclencheur des listes (gardés, dits dans GFS-ETAT.md)');
+    assertGreyed(seen.greyed.filter((g) => g.who.startsWith('input') || g.who.startsWith('select') || g.who.includes('ss-button')), 'champs sans objet');
+    const sizes = await page.evaluate(() => {
+      const box = (selector) => { const rect = document.querySelector(selector).getBoundingClientRect(); return [Math.round(rect.width), Math.round(rect.height)]; };
+      return { barre: [box('#add-node')[1], box('#test-workflow')[1], box('#toggle-active')[1]], icone: [box('#toggle-logs'), box('#open-settings')], ligne: [box('.node-delete'), box('.check-add')[1]] };
+    });
+    assert.deepEqual(sizes, { barre: [26, 26, 26], icone: [[26, 26], [26, 26]], ligne: [[24, 24], 24] }, 'la barre à 26 px, une ligne ou une tuile à 24 px');
+    const own = await page.evaluate(() => ({
+      kit: [...document.styleSheets].some((sheet) => /\/kit\/css\/composants\.css/.test(sheet.href || '')),
+      removed: document.querySelectorAll('button.primary, .icon-only, .canvas-hint, .locked').length,
+      title: (({ fontSize, fontWeight }) => [fontSize, fontWeight])(getComputedStyle(document.querySelector('#logs h2'))),
+    }));
+    assert.deepEqual(own, { kit: true, removed: 0, title: ['13px', '600'] }, 'la feuille du kit est chargée ; rien de l\'ancien ; le titre de section est celui du kit');
+    await shot(page, `035-principal-${language}-${scheme}`);
+  }, small(scheme, { init: { __preloadRows: smallRows } }));
+}
+
+for (const [language, scheme, words] of COMBOS) {
+  await scenario(`E2E-127 lecture seule à 700 × 400 (${words}) : un seul rendu grisé, lisible à 4,5:1, qui dit pourquoi au survol et au clic (souris et clavier) ; aucun bouton désactivé`, async (page, app) => {
+    await speak(page, language);
+    await app.waitForSelector('.node-action');
+    const seen = await audit(page);
+    assert.deepEqual(seen.solid, [], 'rien n\'est à faire : « Activer » est grisé, il n\'y a plus de bleu plein');
+    assertGreyed(seen.greyed, 'lecture seule');
+    const who = seen.greyed.map((g) => g.who);
+    for (const wanted of ['button#add-node.', 'button#toggle-active.', 'button.gf-btn.gf-btn-sm.gf-btn-quiet.icon-btn.node-delete']) assert.ok(who.some((w) => w.startsWith(wanted)), `${wanted} est grisé : ${who.join(' ')}`);
+    assert.equal(await page.locator('#test-workflow').getAttribute('aria-disabled'), null, 'Tester reste');
+    assert.deepEqual(await page.locator('button:disabled').evaluateAll((list) => list.filter((b) => !b.classList.contains('pin') && !b.classList.contains('ss-button')).map((b) => b.id || b.className)), [], 'aucun bouton désactivé : les broches du graphe et les listes sont des champs');
+    const reason = await page.evaluate(() => I18n.t('grey.readOnly'));
+    await page.hover('#toggle-active');
+    assert.equal(await page.locator('#toggle-active').getAttribute('title'), reason, 'la raison, en infobulle');
+    const writes = await page.evaluate(() => window.__stub.writes.length);
+    await mouseClick(page, '#toggle-active');
+    await app.waitForSelector('.modal-box');
+    assert.equal(await page.locator('.modal-title').innerText(), await page.evaluate(() => I18n.t('grey.title')), 'au clic, la raison est redite dans une fenêtre');
+    assert.equal(await page.locator('.modal-body').innerText(), reason);
+    assert.deepEqual((await audit(page, 'window')).solid, [], 'la fenêtre : « Fermer » reste neutre');
+    await shot(page, `035-grise-${language}-${scheme}`);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.modal', { state: 'detached' });
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'toggle-active', 'le focus revient sur le bouton grisé');
+    await page.keyboard.press('Enter');
+    await app.waitForSelector('.modal-box');
+    assert.equal(await page.locator('.modal-body').innerText(), reason, 'au clavier aussi : le bouton grisé reste au clavier');
+    await page.keyboard.press('Escape');
+    await mouseClick(page, '#add-node');
+    await app.waitForSelector('.modal-box');
+    await page.keyboard.press('Escape');
+    assert.deepEqual(await page.evaluate(() => [window.__stub.writes.length, [...document.querySelectorAll('.add-menu, .ss-panel')].filter((e) => e.getBoundingClientRect().height > 0).length]), [writes, 0], 'rien n\'est écrit, aucun menu d\'ajout ne s\'ouvre');
+  }, small(scheme, { query: '?access=full&readonly=true', init: { __preloadRows: smallRows } }));
+}
+
+for (const [language, scheme, words] of COMBOS) {
+  await scenario(`E2E-128 fenêtres à 700 × 400 (${words}) : Réglages, Diagnostic, prise en main, question qui détruit : un seul bleu plein par fenêtre, « Annuler » et « Fermer » neutres, le rouge pour détruire, boutons de 30 px`, async (page, app) => {
+    await speak(page, language);
+    const windowSeen = async (what) => {
+      await settled(page);
+      const seen = await audit(page, 'window');
+      const heights = await page.evaluate(() => [...new Set([...[...document.querySelectorAll('.modal-box')].pop().querySelectorAll('.modal-footer .gf-btn')].filter((b) => b.getBoundingClientRect().height > 0).map((b) => Math.round(b.getBoundingClientRect().height)))]);
+      assert.deepEqual(heights, [30], `${what} : des boutons du kit de 30 px dans le pied de la fenêtre`);
+      return seen;
+    };
+    // Réglages : rien à faire, donc aucun bleu plein ; la langue et le thème sont des boutons à bascule du kit ; « Crédits » est un titre de section du kit.
+    await page.click('#open-settings');
+    await app.waitForSelector('.modal-box');
+    let seen = await windowSeen('Réglages');
+    assert.deepEqual([seen.solid, seen.primary, seen.own], [[], [], []], 'Réglages : aucun bleu plein, aucun bouton hors du kit');
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.modal-box .modal-body h2')].map((h) => [h.className, getComputedStyle(h).fontSize, getComputedStyle(h).fontWeight])), [['gf-section-title', '13px', '600']], 'le titre « Crédits » est celui du kit');
+    const pressed = await page.evaluate(() => [...document.querySelectorAll('.modal-box [aria-pressed="true"]')].map((b) => b.className));
+    assert.equal(pressed.length, 2, 'la langue et le thème : un bouton enfoncé chacun');
+    assert.ok(pressed.every((c) => c.startsWith('gf-btn gf-btn-lg')), `boutons du kit : ${pressed.join(' | ')}`);
+    await shot(page, `035-reglages-${language}-${scheme}`);
+    // Diagnostic : « Copier » est l'action, le seul bleu plein ; « Fermer » reste neutre.
+    await page.click('#open-diagnostic');
+    await app.waitForSelector('#diagnostic-copy:not([aria-disabled="true"])');
+    seen = await windowSeen('Diagnostic');
+    assert.deepEqual([seen.solid, seen.primary, seen.own], [['button#diagnostic-copy.gf-btn.gf-btn-lg.gf-btn-primary'], ['button#diagnostic-copy.gf-btn.gf-btn-lg.gf-btn-primary'], []], 'Diagnostic : « Copier » seul');
+    await shot(page, `035-diagnostic-${language}-${scheme}`);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await app.waitForSelector('.modal', { state: 'detached' });
+    // Prise en main : « Suivant » est l'action ; au dernier écran il n'y a plus d'action, « Fermer » reste neutre. Les points sont des onglets gardés.
+    await page.click('#open-settings');
+    await page.click('#open-tutorial');
+    await app.waitForSelector('.tuto-name');
+    seen = await windowSeen('Prise en main');
+    assert.deepEqual([seen.solid, seen.primary, seen.own], [['button.gf-btn.gf-btn-lg.gf-btn-primary'], ['button.gf-btn.gf-btn-lg.gf-btn-primary'], ['button.tuto-dot']], 'prise en main : « Suivant » seul ; les points, gardés');
+    assert.deepEqual(await page.evaluate(() => [getComputedStyle(document.querySelector('.tuto-name')).fontSize, document.querySelector('.tuto-name').className]), ['13px', 'tuto-name gf-section-title'], 'le nom de l\'écran est un titre de section du kit');
+    await shot(page, `035-prise-en-main-${language}-${scheme}`);
+    for (let i = 0; i < 5; i += 1) await page.locator('.modal-footer .gf-btn-primary').click();
+    seen = await windowSeen('Prise en main, dernier écran');
+    assert.deepEqual([seen.solid, seen.primary], [[], []], 'dernier écran : plus d\'action, aucun bleu plein');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await app.waitForSelector('.modal', { state: 'detached' });
+    // Une question qui détruit : « Annuler » neutre (le focus y est), l'action en rouge, jamais en bleu ; une question sans danger a son bleu plein.
+    await app.evaluate(() => { window.__asked = Modal.confirm({ title: 'T', message: 'M', confirmLabel: 'Supprimer', cancelLabel: 'Annuler', danger: true }); });
+    await app.waitForSelector('.modal-box');
+    seen = await windowSeen('question qui détruit');
+    assert.deepEqual([seen.solid, seen.primary, seen.own], [[], [], []], 'détruire n\'est jamais en bleu plein');
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.modal-footer .gf-btn')].map((b) => [b.textContent, b.className.replace('gf-btn gf-btn-lg', '').trim()])), [['Annuler', ''], ['Supprimer', 'gf-btn-danger']]);
+    assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Annuler', 'le focus est sur Annuler');
+    await page.keyboard.press('Escape');
+    await app.waitForSelector('.modal', { state: 'detached' });
+    await app.evaluate(() => { window.__asked = Modal.confirm({ title: 'T', message: 'M', confirmLabel: 'Créer', cancelLabel: 'Annuler' }); });
+    await app.waitForSelector('.modal-box');
+    seen = await windowSeen('question');
+    assert.deepEqual(seen.solid, ['button.gf-btn.gf-btn-lg.gf-btn-primary'], 'une question sans danger : l\'action est le bleu plein');
+    await page.keyboard.press('Escape');
+  }, small(scheme));
+}
+
+// Un écran vide du kit : l'icône, le titre, la phrase (et un bouton quand il y a un geste) ; rien d'autre n'est de l'app que la place qu'il prend.
+const emptyState = (app, where) => app.evaluate((scope) => {
+  const empty = document.querySelector(`${scope} .gf-empty`);
+  if (!empty) return null;
+  const box = empty.getBoundingClientRect();
+  return {
+    parts: [...empty.children].map((child) => child.className.split(' ').filter((c) => c.startsWith('gf-')).join(' ')),
+    icon: Boolean(empty.querySelector('.gf-empty-icon svg')),
+    title: (({ fontSize, fontWeight }) => [fontSize, fontWeight])(getComputedStyle(empty.querySelector('.gf-empty-title'))),
+    fits: box.top >= 0 && box.left >= 0 && box.bottom <= innerHeight && box.right <= innerWidth,
+  };
+}, where);
+
+for (const [language, scheme, words] of COMBOS) {
+  await scenario(`E2E-129 écrans vides à 700 × 400 (${words}) : le canevas sans nœud, le workflow gardé tel quel, l'accès complet à accorder : l'écran vide du kit, tient dans le cadre, boutons grisés qui disent pourquoi`, async (page, app) => {
+    await speak(page, language);
+    await app.waitForSelector('.canvas-empty .gf-empty');
+    const empty = await emptyState(page, '.canvas-empty');
+    assert.deepEqual(empty, { parts: ['gf-empty-icon', 'gf-empty-title', 'gf-empty-text', 'gf-btn'], icon: true, title: ['14px', '600'], fits: true }, 'canevas vide : icône, titre, phrase, bouton');
+    const seen = await audit(page);
+    assert.deepEqual([seen.solid, seen.primary, seen.own], [['button#toggle-active.gf-btn.gf-btn-primary'], ['button#toggle-active.gf-btn.gf-btn-primary'], []], 'un seul bleu plein : « Activer » (le bouton de l\'écran vide est neutre)');
+    await page.click('#canvas-add-first');
+    await app.waitForSelector('.ss-panel');
+    assert.equal(await page.evaluate(() => { const box = document.querySelector('.ss-panel').getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight && box.left >= 0 && box.right <= innerWidth; }), true, 'le menu d\'ajout ouvert au bouton tient dans le cadre');
+    await shot(page, `035-vide-${language}-${scheme}`);
+    await page.keyboard.press('Escape');
+  }, small(scheme));
+}
+
+for (const [language, scheme, words] of COMBOS) {
+  await scenario(`E2E-129 écrans vides à 700 × 400 (${words}) : workflow d'une version plus récente, conservé tel quel : l'écran vide du kit, « Activer » grisé et non bleu, la raison au clic`, async (page, app) => {
+    await speak(page, language);
+    await app.waitForSelector('#locked:not([hidden])');
+    assert.deepEqual(await emptyState(page, '#locked'), { parts: ['gf-empty-icon', 'gf-empty-title', 'gf-empty-text', 'gf-empty-text'], icon: true, title: ['14px', '600'], fits: true });
+    const seen = await audit(page);
+    assert.deepEqual([seen.solid, seen.primary.length, seen.own], [[], 1, []], '« Activer » est grisé : aucun bleu plein');
+    assertGreyed(seen.greyed, 'workflow conservé tel quel');
+    assert.deepEqual(seen.greyed.map((g) => g.who.split('.')[0]).sort(), ['button#add-node', 'button#test-workflow', 'button#toggle-active']);
+    await mouseClick(page, '#add-node');
+    await app.waitForSelector('.modal-box');
+    assert.equal(await page.locator('.modal-body').innerText(), await page.evaluate(() => I18n.t('grey.locked')), 'au clic, la raison est redite');
+    await shot(page, `035-conserve-${language}-${scheme}`);
+    await page.keyboard.press('Escape');
+  }, small(scheme, { init: { __preloadOptions: { workflow: newerGraph } } }));
+}
+
+for (const [language, scheme, words] of COMBOS) {
+  await scenario(`E2E-129 écrans vides à 700 × 400 (${words}) : accès complet pas encore accordé : l'écran vide du kit, trois boutons grisés qui disent d'accepter`, async (page, app) => {
+    await speak(page, language);
+    await app.waitForSelector('#access-needed:not([hidden])');
+    assert.deepEqual(await emptyState(page, '#access-needed'), { parts: ['gf-empty-icon', 'gf-empty-title', 'gf-empty-text', 'gf-empty-text'], icon: true, title: ['14px', '600'], fits: true });
+    const seen = await audit(page);
+    assert.deepEqual([seen.solid, seen.own], [[], []]);
+    assertGreyed(seen.greyed, 'accès complet à accorder');
+    assert.deepEqual(seen.greyed.map((g) => g.who.split('.')[0]).sort(), ['button#add-node', 'button#test-workflow', 'button#toggle-active']);
+    await mouseClick(page, '#toggle-active');
+    await app.waitForSelector('.modal-box');
+    assert.equal(await page.locator('.modal-body').innerText(), await page.evaluate(() => I18n.t('grey.access')));
+    await shot(page, `035-acces-${language}-${scheme}`);
+    await page.keyboard.press('Escape');
+  }, small(scheme, { query: '?access=none&readonly=false', noTables: true }));
+}
+
+for (const [language, scheme, words] of [COMBOS[0], COMBOS[1]]) {
+  await scenario(`E2E-130 la question « Modifications non enregistrées » à 700 × 400 (${words}) : « Enregistrer » est le bleu plein, « Abandonner » est rouge, « Annuler » neutre ; le focus sur « Enregistrer »`, async (page, app) => {
+    await app.evaluate((code) => I18n.set(code), language);
+    await app.evaluate(() => { window.__stub.failWith = 'Droits insuffisants'; });
+    await page.mouse.click(300, 300, { button: 'right' });
+    await app.waitForSelector('.ss-panel');
+    await page.keyboard.type(language === 'fr' ? 'Déclencheur' : 'Trigger');
+    await page.keyboard.press('Enter');
+    await app.waitForSelector('.node-trigger');
+    await holdClose(page, 'lien');
+    await app.waitForSelector('.modal-box');
+    const labels = await app.evaluate(() => [...document.querySelectorAll('.modal-footer .gf-btn')].map((b) => [b.textContent, b.className.replace('gf-btn gf-btn-lg', '').trim()]));
+    assert.deepEqual(labels.map(([, kind]) => kind), ['', 'gf-btn-danger', 'gf-btn-primary'], 'Annuler neutre, Abandonner en rouge, Enregistrer en bleu plein, dans cet ordre');
+    const seen = await audit(app, 'window');
+    assert.deepEqual([seen.solid.length, seen.primary.length, seen.own], [1, 1, []], 'un seul bleu plein dans la fenêtre');
+    await shot(page, `035-depart-${language}-${scheme}`);
+    await app.locator('.modal-footer .gf-btn', { hasText: language === 'fr' ? 'Annuler' : 'Cancel' }).click();
+    assert.equal((await closeAnswer(page)).data.ferme, false);
+  }, { ...small(scheme), host: { context: {} } });
+}
 
 await browser.close();
 server.close();

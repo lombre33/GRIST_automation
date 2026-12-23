@@ -54,6 +54,7 @@ const I18N_TEXTS = {
     'model.readOnly': 'Ce document est en lecture seule : un modèle ne peut pas y être ouvert ni enregistré.',
 
     // Le canevas : l'aide quand il est vide, et pendant la création d'un lien.
+    'canvas.emptyTitle': 'Aucun nœud pour l\'instant',
     'canvas.empty': 'Clic droit sur le fond, ou « Ajouter », pour créer un premier nœud.',
     'canvas.connecting': 'Cliquez sur l\'entrée d\'un nœud pour relier (Échap pour annuler).',
 
@@ -235,6 +236,13 @@ const I18N_TEXTS = {
     'modal.close': 'Fermer',
     'modal.copy': 'Copier',
     'modal.copied': 'Copié',
+
+    // Un bouton grisé (js/greyed.js, kit/js/grey.js) : sa raison, en infobulle et au clic ; un champ grisé dit la sienne en infobulle.
+    'grey.title': 'Pas disponible pour le moment',
+    'grey.readOnly': 'Lecture seule : vous ne pouvez pas modifier ce document.',
+    'grey.locked': 'Workflow conservé tel quel : cette version du widget ne le modifie pas (voir le message au centre).',
+    'grey.access': 'Le widget a besoin de l\'accès complet au document (voir le message au centre).',
+    'grey.notApplicable': 'Sans objet avec les choix actuels.',
     'firstContact.title': 'Ouvrez ce widget depuis Grist',
     'firstContact.body': 'Cette page est un widget Grist : elle ne fonctionne qu\'à l\'intérieur d\'un document Grist. Elle s\'arrête aussi si le script de l\'API Grist est bloqué par le réseau.',
     'firstContact.how': 'Dans Grist : ajoutez une vue, choisissez le widget « Personnalisé », collez l\'adresse ci-dessous et donnez l\'accès complet au document.',
@@ -312,6 +320,7 @@ const I18N_TEXTS = {
     'model.readOnly': 'This document is read-only: a template cannot be opened or saved in it.',
 
     // Le canevas : l'aide quand il est vide, et pendant la création d'un lien.
+    'canvas.emptyTitle': 'No node yet',
     'canvas.empty': 'Right-click the background, or "Add", to create a first node.',
     'canvas.connecting': 'Click a node\'s input to connect (Esc to cancel).',
 
@@ -493,6 +502,13 @@ const I18N_TEXTS = {
     'modal.close': 'Close',
     'modal.copy': 'Copy',
     'modal.copied': 'Copied',
+
+    // A greyed button (js/greyed.js, kit/js/grey.js): its reason, as a tooltip and on click; a greyed field gives its own as a tooltip.
+    'grey.title': 'Not available right now',
+    'grey.readOnly': 'Read only: you cannot change this document.',
+    'grey.locked': 'Workflow kept as is: this version of the widget does not change it (see the message in the middle).',
+    'grey.access': 'The widget needs full access to the document (see the message in the middle).',
+    'grey.notApplicable': 'Not applicable with the current choices.',
     'firstContact.title': 'Open this widget from Grist',
     'firstContact.body': 'This page is a Grist widget: it only works inside a Grist document. It also stops if the Grist API script is blocked by the network.',
     'firstContact.how': 'In Grist: add a view, choose the "Custom" widget, paste the address below and give it full document access.',

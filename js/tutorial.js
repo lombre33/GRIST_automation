@@ -41,8 +41,16 @@
     return element;
   }
 
-  function button(className, text) {
-    const element = make('button', className, text);
+  // Un bouton du kit, à la taille d'une fenêtre ; `variant` : '' (neutre) ou 'gf-btn-primary' (le bleu plein, À L'ACTION : « Suivant » ; « Fermer » reste neutre, règle 18).
+  function button(variant, text) {
+    const element = make('button', ('gf-btn gf-btn-lg ' + variant).trim(), text);
+    element.type = 'button';
+    return element;
+  }
+
+  // Un point de la rangée : un repère de pagination, un par écran, pas un bouton d'action (GFS-ETAT.md, ce que l'app garde : le kit n'a pas de pagination).
+  function dotButton() {
+    const element = make('button', 'tuto-dot');
     element.type = 'button';
     return element;
   }
@@ -65,7 +73,7 @@
     image.height = 400;
     image.addEventListener('error', () => { figure.classList.add('is-missing'); });
     figure.append(image);
-    box.append(figure, make('h3', 'tuto-name', t(screen.name)), make('p', 'tuto-text', t(screen.text)));
+    box.append(figure, make('h3', 'tuto-name gf-section-title', t(screen.name)), make('p', 'tuto-text', t(screen.text)));
     return box;
   }
 
@@ -78,7 +86,7 @@
     const tabs = make('div', 'tuto-dots');
     tabs.setAttribute('role', 'tablist');
     const dots = SCREENS.map((screen, i) => {
-      const dot = button('tuto-dot');
+      const dot = dotButton();
       dot.id = 'tuto-tab-' + i;
       dot.setAttribute('role', 'tab');
       dot.setAttribute('aria-controls', pane.id);
@@ -86,11 +94,11 @@
       tabs.append(dot);
       return dot;
     });
-    return { pane, tabs, dots, close: button('', t('modal.close')), prev: button('', t('tuto.prev')), next: button('primary', t('tuto.next')), index: 0, lastPlaced: null };
+    return { pane, tabs, dots, close: button('', t('modal.close')), prev: button('', t('tuto.prev')), next: button('gf-btn-primary', t('tuto.next')), index: 0, lastPlaced: null };
   }
 
   // Affiche l'écran i : son contenu, le point choisi, les boutons dans l'ordre du dernier écran ou des autres. Le focus reste sur le bouton qui l'avait ;
-  // un bouton qui disparaît (« Précédent » au premier écran, « Suivant » au dernier) le passe au bouton principal.
+  // un bouton qui disparaît (« Précédent » au premier écran, « Suivant » au dernier) le passe au bouton principal (« Suivant » ; au dernier écran, « Fermer », neutre comme partout).
   function show(tuto, i) {
     tuto.index = Math.min(Math.max(i, 0), SCREENS.length - 1);
     const focused = document.activeElement;
@@ -103,7 +111,6 @@
     });
     tuto.prev.hidden = tuto.index === 0;
     tuto.next.hidden = last;
-    tuto.close.classList.toggle('primary', last);
     // L'ordre dans la page suit l'ordre à l'écran (Tab) ; remettre un bouton à sa place lui fait perdre le focus, d'où le retour du focus juste après.
     if (tuto.footer && last !== tuto.lastPlaced) {
       tuto.lastPlaced = last;

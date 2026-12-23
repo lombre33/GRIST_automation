@@ -23,7 +23,7 @@ Aucune autre directive n'est écrite : `connect-src`, `font-src`, `media-src`, `
 
 Les images viennent du site du widget (`'self'` : les captures de la prise en main, `img/tuto/`, en WebP) ou de la page elle-même (`data:` : les icônes) ; aucune d'un autre site (test `HYG-06`).
 
-La page charge aussi un module de son propre site, `js/gfs.js`, et ceux du kit qu'il importe : `'self'` les couvre, aucune adresse n'est ajoutée (tests `HYG-06` et `HYG-15`).
+La page charge aussi un module de son propre site, `js/gfs.js`, et ceux du kit qu'il importe (le grisé commun, `kit/js/grey.js`, en fait partie), ainsi qu'une feuille du kit pour ses boutons, ses écrans vides et ses titres (`kit/css/composants.css`, sans `@import` ni `url()`) : `'self'` les couvre, aucune adresse n'est ajoutée (tests `HYG-06`, `HYG-15` et `HYG-16`). Le grisé redit la raison d'un bouton dans une fenêtre de l'app, en texte (jamais en HTML : `HYG-04`).
 
 Le script de Grist pose les couleurs de son thème dans une balise `<style id="grist-theme">` : `style-src 'self'` la refuserait, avec deux erreurs dans la console à chaque ouverture. La page porte donc un élément inerte de ce nom (`<template id="grist-theme">`), où le script écrit sans effet ; le widget garde son propre thème (test `E2E-45`). La politique n'est pas assouplie pour autant.
 

@@ -146,10 +146,10 @@ test('HYG-14 le kit commun est un sous-module du dépôt de GFS, et js/gfs.js en
   assert.ok(staged[1].startsWith(cited[1]), `le commit cité (${cited[1]}) est celui que le dépôt référence (${staged[1].slice(0, 7)})`);
 });
 
-test('HYG-15 js/gfs.js n\'importe que cinq modules du kit, par chemin relatif, le relais des appels bloqués d\'abord (règle S8, consigne 024) : aucune adresse, aucun import dynamique', () => {
+test('HYG-15 js/gfs.js n\'importe que six modules du kit, par chemin relatif, le relais des appels bloqués d\'abord (règle S8, consigne 024) : aucune adresse, aucun import dynamique', () => {
   // Le relais est la première ligne d'import du module d'entrée : il démarre avant que les autres modules de la chaîne s'évaluent (une violation d'avant n'est pas vue).
   assert.deepStrictEqual([...read('js/gfs.js').matchAll(/^import\s+(?:[^'\n]*?\bfrom\s+)?'([^']+)'/gm)].map((m) => m[1]),
-    ['../kit/js/violations-start.js', '../kit/js/gfs-link.js', '../kit/js/ambiance-pose.js', '../kit/js/marque.js', '../kit/js/noms.js']);
+    ['../kit/js/violations-start.js', '../kit/js/gfs-link.js', '../kit/js/ambiance-pose.js', '../kit/js/marque.js', '../kit/js/noms.js', '../kit/js/grey.js']);
   assert.deepStrictEqual(offenders(jsFiles, /\bimport\s*\(/), []);
   assert.deepStrictEqual([...read('index.html').matchAll(/<script[^>]*type="module"[^>]*src="([^"?]+)(?:\?v=[\d.]+)?"/g)].map((m) => m[1]), ['js/gfs.js'], 'le seul module chargé par la page');
 });
@@ -162,7 +162,9 @@ test('HYG-18 chaque script et feuille de l\'app est demandé avec la version de 
   assert.ok(local.length >= 20, `fichiers de l'app demandés par la page : ${local.length}`);
   assert.deepStrictEqual(local.filter((file) => !file.endsWith('?v=' + version)), []);
   const files = local.map((file) => file.replace(/\?.*$/, ''));
-  assert.deepStrictEqual(files.filter((file) => !fs.existsSync(path.join(root, file))), [], 'chaque fichier demandé existe');
+  // Un clone sans le sous-module n'a pas les fichiers du kit (HYG-14 et HYG-16 sautent de même) : leur absence n'est pas une faute de la page.
+  const kitHere = fs.existsSync(path.join(root, 'kit/js/gfs-link.js'));
+  assert.deepStrictEqual(files.filter((file) => (kitHere || !file.startsWith('kit/')) && !fs.existsSync(path.join(root, file))), [], 'chaque fichier demandé existe');
   assert.deepStrictEqual(jsFiles.filter((file) => !files.includes(file)), [], 'chaque script de js/ est chargé par la page');
 });
 

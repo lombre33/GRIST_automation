@@ -10,12 +10,12 @@
 .modal-body { padding: 10px 14px; overflow: auto; min-height: 0; }
 .modal-footer { display: flex; justify-content: flex-end; gap: 8px; padding: 8px 14px; border-top: 1px solid var(--border); }
 .modal-body p { margin: 0 0 8px; }
+.modal-body > .gf-section-title { margin: 8px 0 4px; }
 .modal-body a { color: var(--accent); }
 .modal-body dl { display: grid; grid-template-columns: 6em 1fr; gap: 4px 8px; margin: 0 0 8px; }
 .modal-body dt { color: var(--text-muted); font-family: var(--font-label); letter-spacing: var(--ls-label); }
 .modal-body dd { margin: 0; }
 .segmented { display: flex; gap: 4px; }
-.segmented button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent-soft-border); color: var(--accent-ink); font-weight: 600; }
 .copy-row { display: flex; gap: 6px; }
 /* Le diagnostic (js/diagnostic-window.js) : le texte à copier, en chasse fixe et sans retour à la ligne (une ligne du JSON reste une ligne), la note du mode choisi et l'état de la copie. */
 .diag-text { display: block; width: 100%; box-sizing: border-box; min-height: 12em; margin: 0 0 6px; padding: 6px 8px; resize: vertical; font-family: var(--font-mono); font-size: 12px; line-height: 1.45; color: var(--text); background: var(--surface); border: var(--bw) solid var(--border-strong); border-radius: var(--radius-input); }

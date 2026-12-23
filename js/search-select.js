@@ -68,7 +68,11 @@
     ss.label.classList.toggle('is-empty', !option || option.value === '');
     ss.search.placeholder = root.I18n.t('list.search');
     ss.search.setAttribute('aria-label', root.I18n.t('list.search'));
+    // Le déclencheur suit le <select> : grisé quand lui l'est (sans objet, lecture seule), avec le rendu du kit (.gf-greyed) et la raison que js/canvas-fields.js a mise en infobulle.
     ss.button.disabled = ss.select.disabled;
+    ss.button.classList.toggle('gf-greyed', ss.select.disabled);
+    if (ss.select.disabled && ss.select.title) ss.button.title = ss.select.title;
+    else ss.button.removeAttribute('title');
   }
 
   function render(ss) {

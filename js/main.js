@@ -86,11 +86,12 @@ async function loadSchema() {
 let locked = false;   // le workflow enregistré vient d'une version plus récente ou est abîmé : on le laisse tel quel, rien n'est écrit à sa place
 
 // Les boutons qui modifieraient le graphe ou son exécution : grisés, jamais masqués, quand le workflow est conservé tel quel, et en lecture seule
-// (« Tester » reste alors : il n'écrit rien).
+// (« Tester » reste alors : il n'écrit rien). Le grisé est celui du kit (js/greyed.js : `aria-disabled`, la raison en infobulle, un clic la redit dans une fenêtre) ; la raison suit la langue.
 function syncButtons() {
-  $('add-node').disabled = locked || readOnly;
-  $('toggle-active').disabled = locked || readOnly;
-  $('test-workflow').disabled = locked;
+  const why = locked ? 'grey.locked' : readOnly ? 'grey.readOnly' : null;
+  Greyed.set($('add-node'), why);
+  Greyed.set($('toggle-active'), why);
+  Greyed.set($('test-workflow'), locked ? 'grey.locked' : null);
 }
 
 // L'explication prend la place du canevas (vide).
@@ -298,7 +299,7 @@ function askBeforeLeaving() {
       body,
       buttons: [
         { label: t('close.cancel'), onClick: () => resolve('cancel') },
-        { label: t('close.discard'), onClick: () => resolve('discard') },
+        { label: t('close.discard'), danger: true, onClick: () => resolve('discard') },
         { label: t('close.save'), primary: true, onClick: () => resolve('save') },
       ],
       onClose: () => resolve('cancel'),
@@ -584,6 +585,7 @@ function segmented(values, current, labelOf, onPick) {
   for (const value of values) {
     const button = document.createElement('button');
     button.type = 'button';
+    button.className = 'gf-btn gf-btn-lg';   // le bouton du kit, d'une fenêtre ; l'état enfoncé (aria-pressed) est le seul réglage de l'app (css/style.css)
     button.textContent = labelOf(value);
     button.setAttribute('aria-pressed', String(value === current));
     button.addEventListener('click', () => {
@@ -609,6 +611,7 @@ function openSettings() {
   // Aide : la prise en main (js/tutorial.js), qui s'ouvre par-dessus les Réglages et leur rend le focus quand elle se ferme.
   const help = document.createElement('button');
   help.type = 'button';
+  help.className = 'gf-btn gf-btn-lg';
   help.id = 'open-tutorial';
   help.textContent = t('tuto.title');
   help.setAttribute('aria-haspopup', 'dialog');
@@ -616,6 +619,7 @@ function openSettings() {
   // Diagnostic : la fenêtre du texte à copier pour demander de l'aide (js/diagnostic-window.js), par-dessus les Réglages.
   const diagnostic = document.createElement('button');
   diagnostic.type = 'button';
+  diagnostic.className = 'gf-btn gf-btn-lg';
   diagnostic.id = 'open-diagnostic';
   diagnostic.textContent = t('diag.open');
   diagnostic.setAttribute('aria-haspopup', 'dialog');
@@ -628,6 +632,7 @@ function openSettings() {
   );
   const credits = document.createElement('dl');
   const heading = document.createElement('h2');
+  heading.className = 'gf-section-title';   // le titre de section du kit (13 px, demi-gras)
   heading.textContent = t('credits.title');
   // Marque blanche (`?marque=0`, consigne 033) : js/gfs.js appelle `Marque.start()` du kit, qui pose `data-marque="blanche"` sur <html> ; l'auteur et le site ne se disent plus, rien n'est mis à leur place,
   // et la licence reste (comme la version et le titre de la section). Sans le paramètre, les Crédits sont ceux d'avant, mot pour mot.
@@ -760,6 +765,7 @@ function showOutsideGrist() {
   field.setAttribute('aria-label', t('firstContact.address'));
   const copy = document.createElement('button');
   copy.type = 'button';
+  copy.className = 'gf-btn gf-btn-lg';
   copy.textContent = t('modal.copy');
   copy.addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(field.value); copy.textContent = t('modal.copied'); } catch (err) { field.select(); }
@@ -776,7 +782,7 @@ function showOutsideGrist() {
 function showAccessNeeded() {
   $('access-needed').hidden = false;
   $('canvas').inert = true;
-  for (const id of ['add-node', 'test-workflow', 'toggle-active']) $(id).disabled = true;
+  for (const id of ['add-node', 'test-workflow', 'toggle-active']) Greyed.set($(id), 'grey.access');
   finishStartup();
 }
 

@@ -24,30 +24,26 @@ body { display: flex; flex-direction: column; }
 html[data-gfs-bar="haut"] .app-header { display: grid; grid-template-columns: max(0px, calc(var(--gfs-zone-x) - 10px)) var(--gfs-zone-w) minmax(0, 1fr); gap: 0; }
 html[data-gfs-bar="haut"] :is(.bar-start, .bar-end) { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
 html[data-gfs-bar="haut"] .bar-end { grid-column: 3; justify-content: flex-end; }
-button[aria-pressed="true"].icon-only { background: var(--accent-soft); border-color: var(--accent-soft-border); color: var(--accent-ink); }
+/* Les boutons sont ceux du kit (kit/css/composants.css : .gf-btn, -primary, -sm, -lg, .gf-greyed) : l'app n'a plus de style de bouton à elle (consigne 035). Elle garde deux réglages que le kit n'a pas,
+   dits dans GFS-ETAT.md : un bouton à icône seule est carré (le kit donne déjà à .gf-btn une largeur au moins égale à sa hauteur), et un bouton à bascule enfoncé (aria-pressed) prend l'accent doux. */
+.icon-btn { padding: 0; }
+.gf-btn[aria-pressed="true"]:not(.gf-btn-primary, .gf-greyed) { background: var(--accent-soft); border-color: var(--accent-soft-border); color: var(--accent-ink); }
 
 .warning { margin: 0; padding: 5px 12px; font-size: 12px; background: var(--warn-soft); color: var(--warn-ink); border-bottom: 1px solid var(--border); flex: none; }
 /* Une information, pas un avertissement : le modèle de départ ouvert depuis GFS, tant que rien n'y a changé (js/main.js). */
 .notice { margin: 0; padding: 5px 12px; font-size: 12px; background: var(--accent-soft); color: var(--accent-ink); border-bottom: 1px solid var(--accent-soft-border); flex: none; }
 
 .stage { position: relative; flex: 1; min-height: 0; }
-h2 { font-family: var(--font-head); font-size: 12px; font-weight: var(--fw-head); letter-spacing: var(--ls-head); text-transform: var(--tt-head); margin: 0 0 6px; }
 
-input[type="text"] { width: 100%; font: inherit; color: var(--text); background: var(--surface); border: var(--bw) solid var(--border-strong); border-radius: var(--radius-input); padding: 4px 8px; min-height: 28px; }
+:where(input[type="text"]) { width: 100%; font: inherit; color: var(--text); background: var(--surface); border: var(--bw) solid var(--border-strong); border-radius: var(--radius-input); padding: 4px 8px; min-height: 28px; }
 input::placeholder { color: var(--text-muted); }
-input:disabled, button:disabled { opacity: .45; cursor: not-allowed; }
-
-button { font: inherit; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 28px; padding: 3px 10px; border: var(--bw) solid var(--border-strong); border-radius: var(--radius-btn); background: var(--surface); color: var(--text); box-shadow: var(--shadow-ctl); cursor: pointer; }
-button:hover:not(:disabled) { background: var(--surface-sunken); }
-button.primary { background: var(--fill, var(--accent-solid)); border-color: var(--fill-line, var(--accent-solid)); color: var(--on-accent); font-weight: 600; }
-button.primary:hover:not(:disabled) { background: var(--fill-hover, var(--accent-solid-hover)); }
-button.icon-only { width: 28px; padding: 0; }
-
 
 /* Liste avec recherche (remplace le <select> natif, qui reste la source de vérité, masqué). */
 .ss-host { position: relative; min-width: 0; }
 .ss-host > select { display: none; }
-.ss-button { width: 100%; justify-content: space-between; text-align: left; }
+/* Le déclencheur est un <button> mais il fait ce qu'un champ fait : il s'ouvre sur un choix. Il a la hauteur, le trait et l'arrondi des champs de saisie voisins (GFS-ETAT.md : ce que l'app garde) ; grisé, il prend le rendu du kit. */
+:where(.ss-button) { display: inline-flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; min-height: 28px; padding: 3px 8px; font: inherit; text-align: left; color: var(--text); background: var(--surface); border: var(--bw) solid var(--border-strong); border-radius: var(--radius-input); cursor: pointer; }
+:where(.ss-button):hover:not(:disabled) { background: var(--surface-sunken); }
 .ss-button .ss-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ss-button .ss-label.is-empty { color: var(--text-muted); }
 .ss-panel { position: absolute; left: 0; right: 0; top: calc(100% + 2px); z-index: var(--z-panel); background: var(--surface); border: var(--bw) solid var(--border-strong); border-radius: var(--radius-md); box-shadow: var(--shadow-float); padding: 4px; }
@@ -59,11 +55,11 @@ button.icon-only { width: 28px; padding: 0; }
 .ss-options li[aria-selected="true"] { color: var(--accent-ink); font-weight: 600; }
 .ss-options li.ss-none { color: var(--text-muted); cursor: default; }
 
-.locked { position: absolute; inset: 0; z-index: var(--z-lock); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 16px; text-align: center; background: var(--bg); color: var(--text-muted); }
-.locked h2 { font-size: 14px; color: var(--text); margin: 0; }
-.locked p { margin: 0; max-width: 460px; }
-
+/* Ce qui prend la place du canevas (un workflow conservé tel quel, l'accès à accorder) : un voile de la taille de la scène qui centre l'écran vide du kit (.gf-empty), sans le rogner si la scène est basse. */
+.stage-cover { position: absolute; inset: 0; z-index: var(--z-lock); display: flex; padding: 16px; overflow: auto; background: var(--bg); }
+.stage-cover > .gf-empty { margin: auto; }
 .logs { position: absolute; right: 10px; bottom: 10px; width: min(360px, calc(100% - 20px)); max-height: 45%; display: flex; flex-direction: column; background: var(--surface); border: var(--bw) solid var(--border); border-radius: var(--radius-panel); box-shadow: var(--shadow-float); padding: 8px 12px; z-index: var(--z-logs); }
 .log-list { list-style: none; padding: 0; margin: 0; font-size: 12px; color: var(--text-muted); overflow: auto; }
 .log-list li { padding: 3px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
-.logs button { margin-top: 6px; align-self: flex-start; font-size: 12px; }
+.logs .gf-section-title { margin-bottom: 6px; }
+.logs .gf-btn { margin-top: 6px; align-self: flex-start; }

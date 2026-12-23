@@ -15,9 +15,10 @@
     return node;
   }
 
-  // Bouton à icône seule (supprimer un nœud, retirer une vérification) : son nom, pour un lecteur d'écran et en bulle, suit la langue (data-i18n-label).
+  // Bouton à icône seule (supprimer un nœud, retirer une vérification) : le bouton calme du kit (.gf-btn-quiet, 24 px dans un nœud), carré ; son nom, pour un lecteur d'écran et en bulle,
+  // suit la langue (data-i18n-label).
   function iconButton(className, labelKey, icon, parent) {
-    const button = make('button', 'icon-only ' + className, parent);
+    const button = make('button', 'gf-btn gf-btn-sm gf-btn-quiet icon-btn ' + className, parent);
     button.type = 'button';
     button.dataset.i18nLabel = labelKey;
     button.setAttribute('aria-label', t(labelKey));
@@ -78,10 +79,10 @@
     fillSelect(view.operator, NodeTypes.OPERATORS.map(([value, key]) => [value, t(key), key]));
     view.operator.value = check.operator;
     view.value.value = check.value || '';
-    view.value.disabled = !NodeTypes.needsValue(check);
+    greyField(view.value, NodeTypes.needsValue(check) ? null : 'grey.notApplicable');
     view.pickers = { column: SearchSelect.attach(view.column), operator: SearchSelect.attach(view.operator) };
     view.column.addEventListener('change', () => { check.column = view.column.value; cv.changed(); });
-    view.operator.addEventListener('change', () => { check.operator = view.operator.value; view.value.disabled = !NodeTypes.needsValue(check); cv.changed(); });
+    view.operator.addEventListener('change', () => { check.operator = view.operator.value; greyField(view.value, NodeTypes.needsValue(check) ? null : 'grey.notApplicable'); cv.changed(); });
     view.value.addEventListener('input', () => { check.value = view.value.value; cv.changed(); });
     if (entry.node.config.checks.length > 1) {
       const remove = iconButton('check-remove', 'check.remove', 'icon-trash', group);
@@ -94,7 +95,7 @@
   function renderChecks(cv, entry) {
     entry.checksBox.replaceChildren();
     entry.checkViews = entry.node.config.checks.map((check, index) => checkRow(cv, entry, index));
-    const add = make('button', 'check-add', entry.checksBox);
+    const add = make('button', 'gf-btn gf-btn-sm check-add', entry.checksBox);
     add.type = 'button';
     add.dataset.i18n = 'check.add';
     add.textContent = t('check.add');
@@ -151,18 +152,47 @@
     });
   }
 
+  // Un champ grisé (sans objet, ou lecture seule) : le rendu du kit (.gf-greyed, un seul pour toute l'app) et la raison en infobulle. Le kit ne grise par `aria-disabled` que les boutons et les liens
+  // (Grey) : un champ de saisie ou une liste garde `disabled`, pour qu'on ne puisse rien y écrire (GFS-ETAT.md, ce que l'app garde). `reasonKey` vide : le champ reprend sa place.
+  function greyField(field, reasonKey) {
+    field.disabled = Boolean(reasonKey);
+    field.classList.toggle('gf-greyed', Boolean(reasonKey));
+    if (reasonKey) {
+      field.dataset.greyKey = reasonKey;
+      field.title = t(reasonKey);
+    } else {
+      delete field.dataset.greyKey;
+      field.removeAttribute('title');
+    }
+  }
+
+  // La langue a changé : la raison de chaque champ grisé se redit (les listes, elles, suivent par SearchSelect.refresh).
+  document.addEventListener('langchange', () => {
+    for (const field of document.querySelectorAll('[data-grey-key]')) {
+      field.title = t(field.dataset.greyKey);
+      const picker = field.closest('.ss-host');
+      const trigger = picker && picker.querySelector('.ss-button');
+      if (trigger && field.tagName === 'SELECT') trigger.title = field.title;
+    }
+  });
+
   // Grise les champs sans objet (disabledWhen du type : une ligne précise pour une création, la valeur B d'une opération à une valeur…).
-  // En lecture seule, tous les contrôles du nœud sont grisés : on voit la configuration, on ne la change pas.
+  // En lecture seule, tous les contrôles du nœud sont grisés : on voit la configuration, on ne la change pas. Les champs et les listes gardent `disabled` (greyField) ;
+  // les boutons (supprimer, ajouter ou retirer une vérification) prennent le grisé du kit (js/greyed.js : un clic redit la raison) ; les broches du graphe ne sont pas des boutons d'action.
   function syncDisabled(cv, entry) {
     for (const spec of NodeTypes.TYPES[entry.node.type].fields) {
       if (!spec.disabledWhen) continue;
       const field = entry.inputs[spec.key] || entry.selects[spec.key];
       if (!field) continue;   // champ pas encore construit (la liste des vérifications précède « Combiner »)
-      field.disabled = spec.disabledWhen(entry.node.config);
+      greyField(field, spec.disabledWhen(entry.node.config) ? 'grey.notApplicable' : null);
       if (entry.pickers[spec.key]) entry.pickers[spec.key].refresh();
     }
     if (!cv.readOnly || !entry.element) return;
-    for (const field of entry.element.querySelectorAll('input, select, button')) field.disabled = true;
+    for (const field of entry.element.querySelectorAll('input, select')) greyField(field, 'grey.readOnly');
+    for (const button of entry.element.querySelectorAll('button')) {
+      if (button.classList.contains('pin')) button.disabled = true;
+      else if (!button.classList.contains('ss-button')) root.Greyed.set(button, 'grey.readOnly');
+    }
     for (const picker of Object.values(entry.pickers)) picker.refresh();
     for (const view of entry.checkViews || []) Object.values(view.pickers).forEach((picker) => picker.refresh());
   }

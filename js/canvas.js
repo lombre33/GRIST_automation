@@ -489,9 +489,29 @@
   function newState(container, graph, schema, onChange, readOnly) {
     const world = make('div', 'world', container);
     const wires = svg('svg', { class: 'wires', 'aria-hidden': 'true' }, world);
-    const hint = make('p', 'canvas-hint', container);
-    hint.dataset.i18n = 'canvas.empty';
-    const connectHint = make('p', 'canvas-hint canvas-connect-hint', container);
+    // Le canevas vide est l'écran vide du kit (.gf-empty : une icône au trait, un titre, une phrase, un bouton) ; il disparaît au premier nœud (showHints). « Ajouter un nœud » ouvre le même menu
+    // que la barre, à sa place ; en lecture seule il est grisé comme elle (js/greyed.js), jamais caché.
+    const hint = make('div', 'canvas-empty', container);
+    const card = make('div', 'gf-empty', hint);
+    const icon = make('div', 'gf-empty-icon', card);
+    icon.setAttribute('aria-hidden', 'true');
+    const drawing = svg('svg', { viewBox: '0 0 24 24' }, icon);
+    svg('rect', { x: 3, y: 4, width: 8, height: 6, rx: 1.5 }, drawing);
+    svg('rect', { x: 13, y: 14, width: 8, height: 6, rx: 1.5 }, drawing);
+    svg('path', { d: 'M7 10v2a2 2 0 0 0 2 2h4' }, drawing);
+    make('p', 'gf-empty-title', card).dataset.i18n = 'canvas.emptyTitle';
+    make('p', 'gf-empty-text', card).dataset.i18n = 'canvas.empty';
+    const firstNode = make('button', 'gf-btn', card);
+    firstNode.type = 'button';
+    firstNode.id = 'canvas-add-first';
+    make('span', 'icon icon-plus', firstNode).setAttribute('aria-hidden', 'true');
+    make('span', '', firstNode).dataset.i18n = 'add.nodeLabel';
+    firstNode.addEventListener('click', () => {
+      const rect = firstNode.getBoundingClientRect();
+      openAddMenu(cv, rect.left, rect.bottom + 4);
+    });
+    if (readOnly) root.Greyed.set(firstNode, 'grey.readOnly');
+    const connectHint = make('p', 'canvas-connect-hint', container);
     connectHint.dataset.i18n = 'canvas.connecting';
     connectHint.hidden = true;
     const tempWire = svg('path', { class: 'wire wire-temp' }, wires);

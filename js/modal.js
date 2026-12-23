@@ -30,8 +30,10 @@
   }
 
   // width : 'narrow' (400 px, questions), 'form' (480 px, formulaires), 'media' (620 px, fenêtre à captures, comme celle des nouveautés de la charte) ou 'large' (960 px plafonnés au panneau).
-  // body : nœud DOM ; buttons : [{ label, primary, onClick }] — « Fermer » est ajouté si la liste est vide ; actions : nœuds posés à la place des boutons, pour une fenêtre
-  // qui tient elle-même les siens (la prise en main : ses points, « Précédent », « Suivant »).
+  // body : nœud DOM ; buttons : [{ label, primary, danger, onClick }] — « Fermer » est ajouté si la liste est vide ; actions : nœuds posés à la place des boutons, pour une fenêtre
+  // qui tient elle-même les siens (la prise en main : ses points, « Précédent », « Suivant »). Les boutons sont ceux du kit (kit/css/composants.css), à la taille d'une fenêtre :
+  // `primary` est le bleu plein, À L'ACTION, un seul par fenêtre ; `danger` une action qui détruit, jamais en bleu plein ; « Annuler » et « Fermer » restent neutres (règle 18).
+  const BUTTON = 'gf-btn gf-btn-lg';
   function create({ title, width = 'narrow', body, buttons = [], actions = null, onClose }) {
     const opener = document.activeElement;
     const overlay = document.createElement('div');
@@ -61,7 +63,7 @@
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = spec.label;
-      if (spec.primary) button.className = 'primary';
+      button.className = BUTTON + (spec.primary ? ' gf-btn-primary' : '') + (spec.danger ? ' gf-btn-danger' : '');
       button.addEventListener('click', () => { if (spec.onClick) spec.onClick(); close(); });
       footer.append(button);
     }
@@ -71,7 +73,7 @@
     document.body.append(overlay);
     stack.push(win);
     if (stack.length === 1) document.addEventListener('keydown', onKeydown);
-    (box.querySelector('button.primary') || focusables(box)[0] || box).focus();
+    (box.querySelector('button.gf-btn-primary') || focusables(box)[0] || box).focus();
 
     function close() {
       const index = stack.indexOf(win);
@@ -93,7 +95,7 @@
       body.textContent = message;
       const buttons = [
         { label: cancelLabel, onClick: () => resolve(false) },
-        { label: confirmLabel, primary: !danger, onClick: () => resolve(true) },
+        { label: confirmLabel, primary: !danger, danger, onClick: () => resolve(true) },
       ];
       create({ title, body, buttons, onClose: () => resolve(false) });
     });

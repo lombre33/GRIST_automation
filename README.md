@@ -81,7 +81,7 @@ Le diagnostic se fait à l'ouverture de la fenêtre et n'écrit rien : ni dans l
 Aucune à installer : HTML, CSS et JavaScript, sans framework, sans bibliothèque ni étape de construction.
 
 - **`grist-plugin-api.js`**, le script de l'API des widgets, est chargé depuis `docs.getgrist.com` : c'est l'adresse validée par la DINUM pour Grist.Gouv, et le widget, publié sur GitHub Pages, ne peut pas le prendre en relatif (GitHub Pages ne le sert pas). Ce script s'évalue par `eval()`, d'où le seul assouplissement de la politique de sécurité, `'unsafe-eval'` ; le code du widget n'utilise pas `eval` (test HYG-01).
-- **Le kit commun des apps Grist Factory** (`lombre33/grist-factory-kit`), en sous-module `kit/` (version 0.52.0, commit `1eb83c1`) : il ne sert que dans Grist Factory Suite (plus bas) ; seule dans Grist, l'app ne l'utilise pas, et s'ouvre même s'il manque. Cloner avec `git clone --recursive`, ou, après un clone simple, `git submodule update --init`. GitHub Pages publie le sous-module avec le site.
+- **Le kit commun des apps Grist Factory** (`lombre33/grist-factory-kit`), en sous-module `kit/` (version 0.52.0, commit `1eb83c1`) : la page en charge la feuille des composants communs (`kit/css/composants.css` : bouton `.gf-btn`, rendu grisé `.gf-greyed`, écran vide `.gf-empty`, titre de section, règle 18 du guide des apps, consigne 035), seule dans Grist comme dans Grist Factory Suite ; le lien avec GFS (plus bas) et le grisé (`kit/js/grey.js`) passent par `js/gfs.js`, un module à part. Si le kit manque, la page s'ouvre quand même : sans le style commun de ses boutons ni la raison redite au clic sur un bouton grisé. Cloner avec `git clone --recursive`, ou, après un clone simple, `git submodule update --init`. GitHub Pages publie le sous-module avec le site.
 
 ## Fonctionnement et limites de la pré-alpha
 
@@ -126,6 +126,7 @@ GFS propose aussi les **modèles d'automatisme** de « Nouveau > Depuis un modè
 | `js/main.js` | branchement sur l'API Grist : accès, lecture seule, sauvegarde, exécution, ce que lit le diagnostic |
 | `js/i18n.js`, `js/i18n-texts.js`, `js/theme.js` | langue et textes fr/en, thèmes |
 | `js/modal.js`, `js/search-select.js` | fenêtres et listes avec recherche |
+| `js/greyed.js` | le seul rendu grisé de l'app (règle 18) : `Greyed.set(bouton, raison)` donne `aria-disabled`, la classe `.gf-greyed`, la raison en infobulle et redite au clic dans une fenêtre (le `Grey` du kit, branché par `js/gfs.js`) ; les champs gardent `disabled` avec la même classe |
 | `js/diagnostic.js`, `js/diagnostic-window.js` | diagnostic : le texte JSON à copier, anonymisé ou complet (sans DOM ni Grist) ; la fenêtre de Réglages > Diagnostic |
 | `js/tutorial.js`, `img/tuto/` | prise en main : six écrans, leurs captures fr et en |
 | `js/gfs.js`, `js/keep-clear.js`, `kit/` | lien avec GFS : le relais des appels bloqués et l'ambiance (par le kit), la zone de la barre à laisser libre et le branchement de `fermer`, de `rester` et de `ouvrir` |

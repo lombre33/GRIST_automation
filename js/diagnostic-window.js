@@ -16,8 +16,9 @@
     return element;
   }
 
+  // Un bouton du kit, à la taille d'une fenêtre (kit/css/composants.css, règle 18).
   function button(text) {
-    const element = make('button', '', text);
+    const element = make('button', 'gf-btn gf-btn-lg', text);
     element.type = 'button';
     return element;
   }
@@ -53,9 +54,12 @@
     note.setAttribute('aria-live', 'polite');
     const status = make('p', 'diag-status', t('diag.preparing'));
     status.setAttribute('role', 'status');
+    // « Copier » est l'action de la fenêtre : le seul bleu plein ; grisé (jamais caché) tant que le texte se prépare, et la raison se redit sur la ligne d'état au clic. « Fermer » reste neutre.
     const copy = button(t('modal.copy'));
     copy.id = 'diagnostic-copy';
-    copy.disabled = true;
+    copy.classList.add('gf-btn-primary');
+    const sayOnStatus = (reason) => { status.textContent = reason; };
+    root.Greyed.set(copy, 'diag.preparing', { explain: sayOnStatus });
     const close = button(t('modal.close'));
 
     function render() {
@@ -65,7 +69,7 @@
         area.value = root.Diagnostic.toText(root.Diagnostic.build(input, { mode }));
       } catch (err) {
         area.value = '';
-        copy.disabled = true;
+        root.Greyed.set(copy, 'diag.failed', { params: { error: err.message }, explain: sayOnStatus });
         status.textContent = t('diag.failed', { error: err.message });
       }
     }
@@ -87,18 +91,20 @@
     });
     render();
 
-    // Le texte arrive : « Copier » devient le bouton principal et prend le focus, sauf si la personne l'a déjà déplacé.
+    // Le texte arrive : « Copier » n'est plus grisé et prend le focus, sauf si la personne l'a déjà déplacé.
     const focused = document.activeElement;
     Promise.resolve().then(collect).then((collected) => {
       if (closed) return;
       input = collected;
       status.textContent = '';
-      copy.disabled = false;
-      copy.classList.add('primary');
+      root.Greyed.set(copy, null);
       render();
-      if (document.activeElement === focused && !copy.disabled) copy.focus();
+      if (document.activeElement === focused && !root.Greyed.is(copy)) copy.focus();
     }, (err) => {
-      if (!closed) status.textContent = t('diag.failed', { error: err && err.message ? err.message : String(err) });
+      if (closed) return;
+      const error = err && err.message ? err.message : String(err);
+      root.Greyed.set(copy, 'diag.failed', { params: { error }, explain: sayOnStatus });
+      status.textContent = t('diag.failed', { error });
     });
     return win;
   }

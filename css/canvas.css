@@ -9,8 +9,11 @@
 .wire-group.is-selected .wire { stroke: var(--accent); stroke-width: 3; }
 .wire-temp { stroke: var(--accent); stroke-dasharray: 6 4; }
 
-.canvas-hint { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); margin: 0; max-width: 80%; text-align: center; color: var(--text-muted); pointer-events: none; }
-.canvas-connect-hint { top: auto; bottom: 12px; transform: translateX(-50%); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 4px 10px; }
+/* Le canevas vide : l'écran vide du kit (.gf-empty : icône, titre, phrase, bouton) au milieu, sans gêner le fond (clic droit, déplacement) : seul son bouton prend la souris. */
+.canvas-empty { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); max-width: 80%; pointer-events: none; }
+.canvas-empty .gf-btn { pointer-events: auto; }
+/* L'indication pendant qu'on relie deux nœuds : une bulle passagère, pas un écran vide. */
+.canvas-connect-hint { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); margin: 0; max-width: 80%; text-align: center; color: var(--text-muted); pointer-events: none; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 4px 10px; }
 
 .node { position: absolute; width: 232px; background: var(--surface); border: var(--bw) solid var(--border-strong); border-radius: var(--radius-md); box-shadow: var(--shadow-panel); }
 .node.is-top { z-index: var(--z-node-top); }
@@ -23,9 +26,7 @@
 .node-title { font-family: var(--font-head); letter-spacing: var(--ls-head); text-transform: var(--tt-head); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .node-trigger .node-head { background: var(--accent-soft); color: var(--accent-ink); }
 .node-condition .node-head, .node-transform .node-head { background: var(--surface-sunken); color: var(--text); }
-.node-action .node-head { background: var(--accent-solid); color: var(--on-accent); }
-.node-action .node-head button { color: var(--on-accent); border-color: transparent; background: transparent; }
-.node-delete { width: 24px; min-height: 24px; border-color: transparent; background: transparent; }
+.node-action .node-head { background: var(--accent-soft); color: var(--accent-ink); box-shadow: inset 0 -2px 0 var(--accent); }
 .node-body { padding: 6px 10px 8px; display: flex; flex-direction: column; gap: 5px; }
 .node-row { display: grid; grid-template-columns: 4.9em 1fr; align-items: center; gap: 6px; }
 .node-row > label { color: var(--text-muted); font-family: var(--font-label); letter-spacing: var(--ls-label); font-size: 12px; }
@@ -37,7 +38,7 @@
 .trace-else { border-color: var(--warn-ink); }
 .trace-else .node-state { background: var(--warn-soft); color: var(--warn-ink); }
 .trace-action { border-color: var(--accent); }
-.trace-action .node-state { background: var(--accent-solid); color: var(--on-accent); }
+.trace-action .node-state { background: var(--accent-soft); color: var(--accent-ink); }
 
 /* Broches : entrée à gauche, sortie à droite, alignées sur l'en-tête. */
 .pin { position: absolute; top: 8px; width: 14px; height: 14px; min-height: 0; padding: 0; border-radius: 50%; border: 2px solid var(--border-strong); background: var(--surface); cursor: crosshair; }
@@ -61,7 +62,7 @@
 .checks { display: flex; flex-direction: column; gap: 6px; }
 .check { position: relative; display: flex; flex-direction: column; gap: 5px; padding: 6px 28px 6px 6px; border: var(--bw) solid var(--border); border-radius: var(--radius-sm); background: var(--surface-sunken); }
 .check-remove { position: absolute; top: 4px; right: 3px; }
-.check-add { align-self: flex-start; font-size: 12px; }
+.check-add { align-self: flex-start; }
 .node-outs { display: flex; flex-direction: column; border-top: 1px solid var(--border); }
 .out-row { position: relative; display: flex; justify-content: flex-end; padding: 4px 14px 4px 10px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
 .out-row .pin { top: 50%; margin-top: -7px; }
