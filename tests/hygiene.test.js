@@ -262,6 +262,34 @@ test('HYG-23 consigne 037 : l\'app n\'ouvre une fenêtre ou un onglet qu\'à un 
   for (const word of ['https://grist-factory.fr', '_blank', 'noopener', 'window.open', 'mailto:', 'tel:', 'postMessage']) assert.ok(part.includes(word), `la section dit « ${word} »`);
 });
 
+test('HYG-24 consigne 035 (règle 18) : plus de style de bouton, d\'écran vide, d\'onglet ni de titre de section à l\'app ; elle ne touche aux classes du kit que pour placer ses composants et pour un seul rendu (le bouton enfoncé) ; ce qu\'elle garde est dit dans GFS-ETAT.md', () => {
+  // Chaque sélecteur de chaque règle des feuilles de l'app (sans les commentaires ni les règles-@ ; la virgule d'un `:not(a, b)` ne coupe pas).
+  const split = (list) => { const out = []; let depth = 0; let from = 0; for (let i = 0; i < list.length; i += 1) { if ('([' .includes(list[i])) depth += 1; else if (')]'.includes(list[i])) depth -= 1; else if (list[i] === ',' && !depth) { out.push(list.slice(from, i)); from = i + 1; } } out.push(list.slice(from)); return out.map((x) => x.trim()).filter(Boolean); };
+  const selectors = cssFiles.flatMap((file) => [...read(file).replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim()).filter((rule) => rule && !rule.startsWith('@')).flatMap(split));
+  assert.ok(selectors.length > 100, `sélecteurs lus : ${selectors.length}`);
+  // Aucun style de bouton, de titre, d'écran vide ni d'onglet à l'app : ni l'élément `button`, `h2` ou `h3` seul, ni les classes d'avant (`.primary`, `.icon-only`, `.locked`, `.canvas-hint`).
+  assert.deepStrictEqual(selectors.filter((rule) => /(^|[\s>+~(,])(?:button|h2|h3)\b|\.(?:primary|icon-only|locked|canvas-hint|empty-state|tabs?|tablist)\b/.test(rule)), [], 'l\'app n\'a plus de style de bouton, de titre, d\'écran vide ni d\'onglet à elle');
+  // Les seules règles qui nomment une classe du kit : trois mises en place (marges, alignement, souris), le centrage de l'écran vide, et l'état « enfoncé » d'un bouton à bascule, le seul rendu que le kit n'a pas.
+  assert.deepStrictEqual(selectors.filter((rule) => /\.gf-/.test(rule)).sort(), [
+    '.canvas-empty .gf-btn', '.gf-btn[aria-pressed="true"]:not(.gf-btn-primary, .gf-greyed)', '.logs .gf-btn', '.logs .gf-section-title', '.modal-body > .gf-section-title', '.stage-cover > .gf-empty',
+  ].sort(), 'les classes du kit que l\'app touche : une de plus demande une ligne dans GFS-ETAT.md');
+  // La feuille du kit passe après les jetons et avant celles de l'app : ses règles sont les plus faibles, celles de l'app les plus proches.
+  const html = read('index.html');
+  const order = ['css/tokens.css', 'kit/css/composants.css', 'css/style.css'].map((file) => html.indexOf(file + '?v='));
+  assert.ok(order[0] >= 0 && order[0] < order[1] && order[1] < order[2], 'jetons, puis composants du kit, puis feuilles de l\'app');
+  // Chaque bouton que la page ou le code écrit est un bouton du kit, sauf ceux que l'app garde (broches du graphe, points de la prise en main, déclencheur des listes) ; la classe se lit dans le code, les essais E2E-126 à 130 mesurent le résultat.
+  assert.deepStrictEqual([...html.matchAll(/<button\b[^>]*>/g)].map((m) => m[0]).filter((tag) => !/class="[^"]*\bgf-btn\b/.test(tag)), [], 'index.html : chaque bouton est un `.gf-btn`');
+  const made = jsFiles.flatMap((file) => [...code(file).matchAll(/make\(\s*'button'\s*,\s*([^,)]+)/g)].map((m) => m[1].trim()));
+  assert.ok(made.length >= 8, `boutons écrits par make() : ${made.length}`);
+  assert.deepStrictEqual(made.filter((cls) => !/^\(?'(?:gf-btn\b|pin\b|tuto-dot\b)/.test(cls)), [], 'chaque bouton écrit par make() est un `.gf-btn`, une broche ou un point de la prise en main');
+  // Ce que l'app garde, dit à GFS avec sa raison dans « Composants communs : ce que l'app garde » ; une entrée qui n'est plus dans les feuilles fait échouer l'essai aussi.
+  const kept = ['.icon-btn', 'aria-pressed', '.ss-button', '.pin', '.node-grip', '.tuto-dot', '.modal-title', '.app-header h1', '.canvas-connect-hint', '.stage-cover', '.canvas-empty'];
+  for (const name of kept) assert.ok(selectors.some((rule) => rule.includes(name)), `${name} est encore dans les feuilles`);
+  const part = read('GFS-ETAT.md').split(/^## /m).find((text) => /^Composants communs/.test(text));
+  assert.ok(part, 'GFS-ETAT.md a la section « Composants communs »');
+  for (const name of [...kept, '.gf-greyed', 'disabled', '--accent-soft', '.node-action .node-head', '.trace-action .node-state']) assert.ok(part.includes(name), `la section dit « ${name} »`);
+});
+
 test('HYG-17 les couleurs propres à l\'app, que l\'ambiance de GFS ne change pas, forment une liste écrite et justifiée (consigne 006)', {
   skip: !fs.existsSync(path.join(root, 'kit/js/ambiance-message.js')) && 'le kit n\'est pas récupéré (git submodule update --init)',
 }, async () => {
