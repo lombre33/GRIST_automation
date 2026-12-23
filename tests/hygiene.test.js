@@ -243,6 +243,23 @@ test('HYG-22 GFS-ETAT.md : les sections « Adresses que l\'app appelle » et « 
   assert.match(rules[8].join(' '), /SECURITY\.md/);
 });
 
+test('HYG-23 consigne 037 : l\'app n\'ouvre une fenêtre ou un onglet qu\'à un endroit, le lien « Site » des Crédits (adresse écrite par l\'app, noopener noreferrer), et GFS-ETAT.md le dit dans « Fenêtres et liens »', () => {
+  // Ce qui ouvre, ou peut ouvrir, une fenêtre : un script, un lien, un courriel ou un téléphone, un cadre ou un formulaire, une impression ; et ce qui parle à la fenêtre ouverte (`opener`, `postMessage`).
+  const opening = /\bwindow\.open\b|\.opener\b|\bmailto:|\btel:|createElement\(\s*['"](?:a|iframe|form|embed|object)['"]\s*\)|\.target\s*=|\blocation\s*\.\s*(?:href|assign|replace)\b|\bpostMessage\s*\(|\.print\s*\(/g;
+  assert.deepStrictEqual(offenders(['index.html'], /<a[\s>]|<iframe|<form\b|<embed|<object|\btarget=|mailto:|\btel:/), [], 'la page d\'entrée n\'a ni lien, ni cadre, ni formulaire');
+  assert.deepStrictEqual(jsFiles.filter((file) => [...code(file).matchAll(opening)].length > 0), ['js/main.js'], 'un seul fichier de l\'app ouvre quelque chose');
+  assert.deepStrictEqual([...code('js/main.js').matchAll(opening)].map((m) => m[0].replace(/\s+/g, '')), ['createElement(\'a\')', '.target='], 'un seul lien, de nouvel onglet : celui des Crédits');
+  const link = code('js/main.js');
+  assert.match(link, /site\.href = 'https:\/\/grist-factory\.fr';/, 'l\'adresse est écrite par l\'app, sans rien des données du document');
+  assert.match(link, /site\.target = '_blank';/);
+  assert.match(link, /site\.rel = 'noopener noreferrer';/, 'noopener coupe la fenêtre ouverte de l\'app : elle ne peut pas lui parler');
+  assert.match(link, /dataset\.marque !== 'blanche'\)[^]*?createElement\('a'\)/, 'le lien n\'est pas écrit en marque blanche');
+  // La page dit la même chose à GFS.
+  const part = read('GFS-ETAT.md').split(/^## /m).find((text) => /^Fenêtres et liens/.test(text));
+  assert.ok(part, 'GFS-ETAT.md a la section « Fenêtres et liens »');
+  for (const word of ['https://grist-factory.fr', '_blank', 'noopener', 'window.open', 'mailto:', 'tel:', 'postMessage']) assert.ok(part.includes(word), `la section dit « ${word} »`);
+});
+
 test('HYG-17 les couleurs propres à l\'app, que l\'ambiance de GFS ne change pas, forment une liste écrite et justifiée (consigne 006)', {
   skip: !fs.existsSync(path.join(root, 'kit/js/ambiance-message.js')) && 'le kit n\'est pas récupéré (git submodule update --init)',
 }, async () => {
